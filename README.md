@@ -82,7 +82,7 @@ the counters do not count towards the patch.
 | `Shift` + click | Bans, whatever the active slot is |
 | `Alt` + click | Sends to the *other* team |
 | Right-click | Removes from the draft |
-| Just start typing | Focuses the search box |
+| Just start typing | Focuses the search box; nicknames (`pa`, `kotl`) and typos (`lnia`) find the hero too |
 | `Enter` | Takes the top search hit; `Shift`+`Enter` bans it |
 | `Alt`+`1/2/3` | Switches the active slot |
 | `Esc` | Clears the search, or ends pool editing |
@@ -193,7 +193,7 @@ src/lib/roles.ts             position labels, lane pairings, auto-assignment
 src/lib/dataset.ts           loads the data files, merges the roster
 src/lib/positions.ts         STRATZ counts -> positions for the chosen rank band
 src/lib/lanes.ts             lane outcomes: expectation, pairing effects, counters by seat
-src/lib/search.ts            hero search: nicknames, internal names (unit-tested)
+src/lib/search.ts            hero search: nicknames, internal names, typos (unit-tested)
 src/lib/draftState.ts        the draft reducer (pure)
 src/components/HeroCard.tsx  the hover breakdown behind each tile's i icon
 src/components/DraftAnalysis.tsx  the panel behind the Draft analysis button

@@ -31,3 +31,23 @@ test("a name that matches nobody shows nobody", () => {
   assert.deepEqual(slugs("zzzz"), []);
   assert.deepEqual(slugs("they banned lina"), []);
 });
+
+test("a typo of a name or nickname finds the hero", () => {
+  assert.deepEqual(slugs("lnia"), ["lina"]);
+  assert.equal(slugs("invokr")[0], "invoker");
+  assert.equal(slugs("pudgde")[0], "pudge");
+  assert.equal(slugs("sniepr")[0], "sniper");
+  assert.equal(slugs("phantm lancr")[0], "phantom-lancer");
+  assert.equal(slugs("crystal maden")[0], "crystal-maiden");
+});
+
+test("short words count only a swapped pair, and never a slip on the first letter", () => {
+  assert.deepEqual(slugs("razr"), []);
+  assert.deepEqual(slugs("ilna"), []);
+  assert.equal(slugs("lcih")[0], "lich");
+});
+
+test("typos are the last resort: anything that matches as typed wins", () => {
+  assert.equal(slugs("lion")[0], "lion");
+  assert.ok(!slugs("line").includes("lina"));
+});

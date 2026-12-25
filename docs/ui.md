@@ -337,6 +337,11 @@ for the pos 2 that would ruin your mid.
 Search understands community shorthand — `pa`, `kotl`, `qop`, `wk`, `np` — as
 well as Valve's internal names (`nevermore`, `furion`, `wisp`, `zuus`).
 
+When nothing matches as typed, it shows the heroes whose name or nickname is a
+typo away: `lnia`, `invokr`, `phantm lancr`. In what you type, four or five
+letters may hold one swapped pair, longer words one wrong letter, and from ten
+letters two; the first letter has to be right.
+
 The draft, the rank and the tuning sliders survive a page reload.
 
 ## Role pools
