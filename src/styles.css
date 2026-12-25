@@ -4336,3 +4336,150 @@ button.pool-hero:hover .pool-hero-x {
   border-color: var(--pool-tone);
   background: linear-gradient(to top, color-mix(in srgb, var(--pool-tone) 18%, transparent), transparent 62%), var(--bg-tile);
 }
+
+/* ------------------------------------------------------------------- voice */
+
+.mic-icon {
+  width: 14px;
+  height: 14px;
+  margin-left: -2px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+/* Held down, so a long press must not select the label or open a menu. */
+.voice-talk {
+  user-select: none;
+  touch-action: none;
+}
+
+/* Over the page rather than in it: the eyes are on the board while talking. */
+.voice-bar {
+  position: fixed;
+  z-index: 20;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  width: min(760px, calc(100vw - 24px));
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  background: linear-gradient(var(--bg-raised), var(--bg-raised)), var(--bg);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
+}
+
+.voice-dot {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--banned);
+}
+
+.voice-dot.is-listening {
+  background: var(--enemy);
+  box-shadow: 0 0 0 5px var(--enemy-soft);
+}
+
+.voice-dot.is-thinking {
+  background: var(--accent);
+}
+
+.voice-words {
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+}
+
+.voice-words p {
+  margin: 0;
+}
+
+.voice-problem {
+  color: var(--bad-text);
+}
+
+.voice-outcomes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 6px;
+  font-size: 12px;
+}
+
+.voice-outcomes .tag {
+  border-radius: 12px;
+  font-size: 12px;
+  color: var(--text);
+  white-space: normal;
+}
+
+.voice-mine {
+  background: var(--mine-soft);
+  border-color: var(--mine);
+}
+
+.voice-enemy {
+  background: var(--enemy-soft);
+  border-color: var(--enemy);
+}
+
+.voice-banned {
+  background: var(--banned-soft);
+  border-color: var(--banned);
+}
+
+.voice-outcomes .voice-refused {
+  color: var(--warn-text);
+  border-color: color-mix(in srgb, var(--warn) 45%, transparent);
+}
+
+/* The heroes a question came down to, framed so they are found at a glance. */
+.tile.tile-answer {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+.grid-answer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+
+.grid-answer strong {
+  color: var(--text);
+}
+
+.voice-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.voice-notice {
+  max-width: min(420px, calc(100vw - 32px));
+  padding: 16px;
+  color: var(--text);
+  background: linear-gradient(var(--bg-raised), var(--bg-raised)), var(--bg);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
+}
+
+.voice-notice::backdrop {
+  background: rgba(0, 0, 0, 0.4);
+}
+
+.voice-notice p {
+  margin: 8px 0;
+}
+
+.voice-notice a {
+  color: var(--accent);
+}

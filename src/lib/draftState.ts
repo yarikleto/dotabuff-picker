@@ -39,7 +39,9 @@ export type DraftAction =
   | { type: "remove"; slug: string }
   | { type: "clearSlot"; slot: Slot }
   | { type: "swapTeams" }
-  | { type: "reset" };
+  | { type: "reset" }
+  /** A whole board at once, for a speech that was played against it. */
+  | { type: "replace"; state: DraftState };
 
 export const EMPTY_DRAFT: DraftState = { mine: [], enemy: [], banned: [], lanePlan: "standard" };
 
@@ -156,6 +158,8 @@ export function draftReducer(state: DraftState, action: DraftAction): DraftState
       };
     case "reset":
       return EMPTY_DRAFT;
+    case "replace":
+      return action.state;
     default:
       return state;
   }

@@ -9,6 +9,8 @@ import { Rebalance } from "./components/Rebalance";
 import { Suggestions } from "./components/Suggestions";
 import { BanPanel, TeamPanel } from "./components/TeamPanel";
 import { ThemeToggle } from "./components/ThemeToggle";
+import { VoiceControl } from "./components/VoiceControl";
+import { VoiceNotice } from "./components/VoiceNotice";
 import { emptyDataset, loadDataset } from "./lib/dataset";
 import { withRankBand } from "./lib/positions";
 import { buildSearchIndex, searchHeroes } from "./lib/search";
@@ -29,14 +31,20 @@ import {
   robustPicks,
   suggestBans,
 } from "./lib/scoring";
+import { answerQuestion, LEADERS, type HeroQuestion } from "./lib/heroQuestion";
 import { intentScores, readIntent, readNearMisses } from "./lib/intent";
 import { bansBy } from "./lib/bans";
+import type { DraftState } from "./lib/draftState";
+import type { VoiceOutcome } from "./lib/voiceCommands";
 import { poolFirst, poolIndex, poolSeat } from "./lib/rolePools";
 import { TEAM_SIZE, useDraft } from "./state/draft";
 import { useSettings } from "./state/settings";
 import { useTheme } from "./state/theme";
 import { useRolePools } from "./state/rolePools";
-import type { BanSide, Dataset, Position, Slot, SortMode, Suggestion } from "./types";
+import type { BanSide, Dataset, DraftPick, Position, Slot, SortMode, Suggestion } from "./types";
+
+/** Only the build `npm run voice` serves has a voice server behind it. */
+const HAS_VOICE = import.meta.env.MODE === "voice";
 
 const SLOT_LABEL: Record<Slot, string> = {
   mine: "My pick",
@@ -123,6 +131,8 @@ export default function App() {
     position: Position | null;
     atCount: number;
   } | null>(null);
+  /** The seat I said I play. The pick list keeps to it while it is open, instead of the first gap. */
+  const [myRole, setMyRole] = useState<Position | null>(null);
   const [banPosition, setBanPosition] = useState<Position | null>(null);
   /**
    * The grid asks its own question. The suggestion panels are lists of ten
@@ -133,6 +143,8 @@ export default function App() {
    */
   const [gridPosition, setGridPosition] = useState<Position | null>(null);
   const [sort, setSort] = useState<SortMode>("attr");
+  /** What was asked aloud. The grid answers it, in place of its own sort and filter, until it is cleared. */
+  const [question, setQuestion] = useState<HeroQuestion | null>(null);
   /** The role whose pool a grid click edits; while set, clicks leave the draft alone. */
   const [poolEdit, setPoolEdit] = useState<Position | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -150,6 +162,7 @@ export default function App() {
     clearSlot,
     swapTeams,
     reset,
+    replace,
     total,
   } = useDraft();
   const { settings, update, reset: resetSettings } = useSettings();
@@ -162,6 +175,21 @@ export default function App() {
     setActiveSlot(slot);
     setPoolEdit(null);
   }, []);
+
+  /** A click on an answer does what was asked about: takes the hero, or spends my ban on them. */
+  const openQuestion = useCallback(
+    (asked: HeroQuestion | null) => {
+      setQuestion(asked);
+      if (!asked) return;
+      armSlot(asked.ban ? "banned" : "mine");
+      if (!asked.ban) return;
+      setBanSide("mine");
+      // Clearing the question leaves the ban list open, which is where this one belongs.
+      setSort("ban");
+    },
+    [armSlot],
+  );
+  const closeQuestion = useCallback(() => setQuestion(null), []);
   // Everything below reads this, so switching rank bands re-ranks the whole app at once.
   const dataset = useMemo(
     () => withRankBand(loadedDataset, settings.rankBand),
@@ -186,7 +214,10 @@ export default function App() {
       const typing =
         target?.tagName === "INPUT" || target?.tagName === "TEXTAREA" || target?.tagName === "SELECT";
       if (e.key === "Escape") {
-        if (!searchRef.current?.value) setPoolEdit(null);
+        if (!searchRef.current?.value) {
+          setPoolEdit(null);
+          setQuestion(null);
+        }
         setQuery("");
         searchRef.current?.blur();
         return;
@@ -217,7 +248,7 @@ export default function App() {
     pickOverride && pickOverride.atCount === draft.mine.length
       ? pickOverride.position
       : dataset.hasPositions
-        ? myGaps[0] ?? null
+        ? (myRole && myGaps.includes(myRole) ? myRole : myGaps[0]) ?? null
         : null;
 
   const setPickPosition = useCallback(
@@ -463,6 +494,23 @@ export default function App() {
     setAppliedRebalance(null);
   }, [myTeam]);
 
+  /** Recomputed with the board, so the answer keeps up with picks made after the question. */
+  const answer = useMemo(
+    () => (question && dataset.hasData ? answerQuestion(dataset, draft, settings, question, intentMap) : null),
+    [dataset, draft, settings, question, intentMap],
+  );
+  const answerScores = useMemo(
+    () => answer && new Map(answer.heroes.map(({ hero, score }) => [hero.slug, score])),
+    [answer],
+  );
+  const answerRanks = useMemo(
+    () => answer && new Map(answer.heroes.map(({ hero }, i) => [hero.slug, i + 1])),
+    [answer],
+  );
+  /** What the grid ranks for: the question while there is one, its own sort otherwise. */
+  const gridSort: SortMode = question ? (question.ban ? "ban" : "pick") : sort;
+  const askedSeat = question && question.position !== "support" ? question.position : null;
+
   /** The whole pool ranked for the active sort. Empty while sorting by attribute. */
   const gridRanking = useMemo(
     () =>
@@ -505,12 +553,12 @@ export default function App() {
             draft,
             settings,
             slug,
-            gridPosition,
-            sort === "ban" ? "ban" : "pick",
+            question ? askedSeat : gridPosition,
+            gridSort === "ban" ? "ban" : "pick",
             intentMap,
           )
         : null,
-    [dataset, draft, settings, gridPosition, sort, intentMap],
+    [dataset, draft, settings, gridPosition, gridSort, intentMap, question, askedSeat],
   );
 
   /**
@@ -527,11 +575,11 @@ export default function App() {
             settings,
             slug,
             position,
-            sort === "ban" ? "enemy" : "mine",
+            gridSort === "ban" ? "enemy" : "mine",
             TEAM_SIZE,
           )
         : null,
-    [dataset, draft, settings, sort],
+    [dataset, draft, settings, gridSort],
   );
 
   /**
@@ -572,20 +620,21 @@ export default function App() {
   );
 
   const sortedHeroes = useMemo(() => {
-    if (!gridRanking.length) return visibleHeroes;
-    const order = new Map(gridRanking.map((s, i) => [s.hero.slug, i]));
+    if (!gridRanking.length && !answerRanks) return visibleHeroes;
+    const order = answerRanks ?? gridRanks;
     // Heroes the ranking left out — already drafted, or below the role and
     // win-rate thresholds — sink to the bottom instead of vanishing, keeping
     // their search order among themselves.
-    const last = order.size;
+    const last = order.size + 1;
     return [...visibleHeroes].sort(
       (a, b) => (order.get(a.slug) ?? last) - (order.get(b.slug) ?? last),
     );
-  }, [gridRanking, visibleHeroes]);
+  }, [gridRanking, gridRanks, answerRanks, visibleHeroes]);
 
   /** Sorting by a mode also arms the matching click target; pool editing stays on. */
   const changeSort = useCallback((next: SortMode) => {
     setSort(next);
+    setQuestion(null);
     if (next === "pick") setActiveSlot("mine");
     if (next === "ban") setActiveSlot("banned");
   }, []);
@@ -599,6 +648,8 @@ export default function App() {
    */
   const assignHero = useCallback(
     (slug: string, slot: Slot, position?: Position | null, side?: BanSide) => {
+      // Asked for a hero to take or to ban, and did.
+      if (question && slot === (question.ban ? "banned" : "mine")) closeQuestion();
       if (slot === "banned") return assign(slug, "banned", null, side ?? banSide);
       const team = slot === "mine" ? draft.mine : draft.enemy;
       const hero = dataset.bySlug.get(slug);
@@ -606,7 +657,39 @@ export default function App() {
         slot === "mine" ? poolSeat(rolePools.pools, hero, team, effectivePickPosition) : null;
       assign(slug, slot, position ?? pooledSeat ?? guessPosition(hero, team));
     },
-    [assign, banSide, dataset.bySlug, draft.enemy, draft.mine, rolePools.pools, effectivePickPosition],
+    [assign, banSide, dataset.bySlug, draft.enemy, draft.mine, rolePools.pools, effectivePickPosition, question, closeQuestion],
+  );
+
+  const sayRole = useCallback((position: Position | null) => {
+    setMyRole(position);
+    setPickOverride(null);
+  }, []);
+
+  const heroOf = useCallback((slug: string) => dataset.bySlug.get(slug), [dataset.bySlug]);
+
+  /** The seat for a hero named aloud without one. Mine is kept free: a teammate's pick is not for it. */
+  const spokenSeat = useCallback(
+    (slug: string, side: BanSide, team: DraftPick[], role: Position | null) => {
+      const hero = dataset.bySlug.get(slug);
+      const kept: DraftPick[] = side === "mine" && role ? [{ slug: "", position: role }] : [];
+      const others = [...team, ...kept];
+      const pooledSeat = side === "mine" ? poolSeat(rolePools.pools, hero, others, null) : null;
+      return pooledSeat ?? guessPosition(hero, others) ?? guessPosition(hero, team);
+    },
+    [dataset.bySlug, rolePools.pools],
+  );
+
+  /** An answer in one line for the voice strip; the grid shows the rest of it. */
+  const sayAnswer = useCallback(
+    (asked: HeroQuestion, board: DraftState): VoiceOutcome[] => {
+      const { label, heroes, missing } = answerQuestion(dataset, board, settings, asked, intentScores(dataset, board, settings));
+      const top = heroes.slice(0, LEADERS).map(({ hero }) => hero.name);
+      const said: VoiceOutcome[] = missing.map((what) => ({ text: `No ${what} on the board yet`, tone: "refused" }));
+      if (top.length) said.push({ text: `${label} → ${top.join(", ")}`, tone: "mine" });
+      else if (!missing.length) said.push({ text: `${label}: nobody left`, tone: "refused" });
+      return said;
+    },
+    [dataset, settings],
   );
 
   /** The ban panel's two headers arm the slot and the side in one click. */
@@ -830,7 +913,11 @@ export default function App() {
             <button
               type="button"
               className="btn btn-danger"
-              onClick={reset}
+              onClick={() => {
+                reset();
+                sayRole(null);
+                setQuestion(null);
+              }}
               disabled={!total}
               title="Clear the draft. Role pools stay."
             >
@@ -1097,6 +1184,20 @@ export default function App() {
               autoComplete="off"
               spellCheck={false}
             />
+            {HAS_VOICE ? (
+              <VoiceControl
+                draft={draft}
+                replace={replace}
+                heroOf={heroOf}
+                seatFor={spokenSeat}
+                role={myRole}
+                onRole={sayRole}
+                ask={sayAnswer}
+                onQuestion={openQuestion}
+              />
+            ) : (
+              <VoiceNotice />
+            )}
             <div className="seg" role="group" aria-label="What a click does">
               {(["mine", "enemy"] as Slot[]).map((slot) => (
                 <button
@@ -1149,7 +1250,7 @@ export default function App() {
                   onClick={() => changeSort(mode)}
                   disabled={mode !== "attr" && !dataset.hasData}
                   title={SORT_HINT[mode]}
-                  aria-pressed={sort === mode}
+                  aria-pressed={gridSort === mode}
                 >
                   {SORT_LABEL[mode]}
                 </button>
@@ -1159,8 +1260,11 @@ export default function App() {
             <PositionFilter
               className="position-filter-inline"
               label="Filter the hero grid by position"
-              value={gridPosition}
-              onChange={setGridPosition}
+              value={question ? askedSeat : gridPosition}
+              onChange={(position) => {
+                setGridPosition(position);
+                setQuestion(null);
+              }}
               needed={sort === "ban" ? enemyGaps : myGaps}
               disabled={!dataset.hasPositions}
               title={(p) =>
@@ -1171,7 +1275,18 @@ export default function App() {
             />
           </div>
 
-          {poolEdit ? (
+          {answer ? (
+            <p className="hints grid-answer">
+              <strong>{answer.label}</strong>
+              <span className="muted">
+                {answer.heroes.length ? "best first" : "nobody to show"}
+                {answer.missing.length > 0 && ` · no ${answer.missing.join(", no ")} on the board yet`}
+              </span>
+              <button type="button" className="btn btn-small" onClick={closeQuestion}>
+                Clear
+              </button>
+            </p>
+          ) : poolEdit ? (
             <p className="hints muted pool-edit-hint">
               Editing the{" "}
               <strong className={`pool-tone-${poolEdit}`}>
@@ -1217,16 +1332,17 @@ export default function App() {
           <div className="grid-scroll">
             <HeroGrid
               heroes={sortedHeroes}
-              grouped={!query.trim() && sort === "attr"}
+              grouped={!query.trim() && sort === "attr" && !answer}
               slotOf={slotOf}
               seatOf={seatOf}
               activeSlot={activeSlot}
               advantage={advantage}
-              highlightPosition={gridPosition}
+              highlightPosition={answer ? null : gridPosition}
               minRoleFit={settings.minRoleFit}
-              sort={sort}
-              scores={gridScores}
-              ranks={gridRanks}
+              sort={gridSort}
+              scores={answerScores ?? gridScores}
+              ranks={answerRanks ?? gridRanks}
+              answering={answer !== null}
               onAssign={assignHero}
               onRemove={remove}
               detailsFor={detailsFor}

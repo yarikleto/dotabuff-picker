@@ -2,6 +2,7 @@ import { memo, useCallback } from "react";
 import { HeroCard, HeroCardLayer, useHoverCard } from "./HeroCard";
 import { HeroPortrait } from "./HeroPortrait";
 import { formatSigned } from "../lib/scoring";
+import { LEADERS } from "../lib/heroQuestion";
 import { fromYourSide } from "../lib/perspective";
 import { POSITION_LABEL, canPlay, positionSummary } from "../lib/roles";
 import type {
@@ -53,6 +54,8 @@ export interface HeroGridProps {
    * different numbers the moment anything is filtered — see `tileRank`.
    */
   ranks: Map<string, number>;
+  /** The scores and ranks answer a question: its leaders stand out and heroes it left out are dimmed. */
+  answering: boolean;
   onAssign: (slug: string, slot: Slot, position?: Position | null, side?: BanSide) => void;
   onRemove: (slug: string) => void;
   /** Full breakdown for one hero, computed on demand when a card opens. */
@@ -106,6 +109,7 @@ const HeroTile = memo(function HeroTile({
   score,
   cleared,
   rank,
+  answering,
   activeSlot,
   banSide,
   offRole,
@@ -134,6 +138,7 @@ const HeroTile = memo(function HeroTile({
   cleared: number;
   /** 1-based place in the whole ranking, for the top few — not the tile's row. */
   rank: number | undefined;
+  answering: boolean;
   activeSlot: Slot;
   banSide: BanSide;
   offRole: boolean;
@@ -171,7 +176,7 @@ const HeroTile = memo(function HeroTile({
     hero.winRate ? `${hero.winRate.toFixed(2)}% win rate` : null,
     hero.tier ? `tier ${hero.tier}` : null,
     advantage !== undefined ? `${formatSigned(advantage)} against their draft and beside yours` : null,
-    score !== undefined ? `draft score ${formatSigned(score)}` : null,
+    score !== undefined ? `${answering ? "for what you asked" : "draft score"} ${formatSigned(score)}` : null,
     slot === "banned" && bannedBy
       ? bannedBy === "enemy"
         ? "banned by them"
@@ -220,7 +225,7 @@ const HeroTile = memo(function HeroTile({
         type="button"
         className={`tile ${slot ? `tile-${slot}` : ""} ${offRole && !poolEdit && !frame ? "tile-offrole" : ""} ${
           frame ? `tile-pooled pool-tone-${frame}` : ""
-        }`}
+        } ${answering && rank !== undefined ? "tile-answer" : ""}`}
         onClick={handleClick}
         onContextMenu={(e) => {
           e.preventDefault();
@@ -237,7 +242,7 @@ const HeroTile = memo(function HeroTile({
         {rank !== undefined && !slot && (
           <span
             className="tile-rank"
-            title={`${rank} in the whole pool for this sort — not in what the search left on screen`}
+            title={`${rank} in the whole pool for this ${answering ? "question" : "sort"} — not in what the search left on screen`}
           >
             {rank}
           </span>
@@ -305,6 +310,7 @@ export function HeroGrid({
   sort,
   scores,
   ranks,
+  answering,
   onAssign,
   onRemove,
   detailsFor,
@@ -405,7 +411,7 @@ export function HeroGrid({
    */
   const tileRank = (slug: string) => {
     const place = ranks.get(slug);
-    return place !== undefined && place <= RANKED_TILES ? place : undefined;
+    return place !== undefined && place <= (answering ? LEADERS : RANKED_TILES) ? place : undefined;
   };
 
   /**
@@ -417,7 +423,7 @@ export function HeroGrid({
     const roles = pooled.get(slug);
     if (!roles) return null;
     if (poolEdit !== null) return roles.includes(poolEdit) ? poolEdit : null;
-    if (slotOf.has(slug)) return null;
+    if (slotOf.has(slug) || answering) return null;
     if (highlightPosition !== null) return roles.includes(highlightPosition) ? highlightPosition : null;
     return roles[0]!;
   };
@@ -435,7 +441,12 @@ export function HeroGrid({
       rank={ranked ? tileRank(hero.slug) : undefined}
       activeSlot={activeSlot}
       banSide={banSide}
-      offRole={Boolean(highlightPosition) && !canPlay(hero, highlightPosition, minRoleFit)}
+      answering={answering}
+      offRole={
+        answering
+          ? !scores.has(hero.slug) && !slotOf.has(hero.slug)
+          : Boolean(highlightPosition) && !canPlay(hero, highlightPosition, minRoleFit)
+      }
       pool={pooled.get(hero.slug)}
       poolEdit={poolEdit}
       inEditedPool={poolEdit !== null && (pooled.get(hero.slug)?.includes(poolEdit) ?? false)}
@@ -458,8 +469,8 @@ export function HeroGrid({
     return (
       <div className="grid-section">
         <h3 className="grid-heading">
-          {ranked ? (sort === "ban" ? "Best to ban" : "Best to pick") : "Results"}{" "}
-          <span className="muted">{heroes.length}</span>
+          {answering ? "Best for your question" : ranked ? (sort === "ban" ? "Best to ban" : "Best to pick") : "Results"}{" "}
+          <span className="muted">{answering ? scores.size : heroes.length}</span>
         </h3>
         <div className="grid">{heroes.map(tile)}</div>
         {layer}

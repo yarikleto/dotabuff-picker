@@ -387,6 +387,28 @@ Pools are kept apart from the draft: **Reset** and **Restore defaults** leave
 them alone, so they carry over from game to game of a cup. **clear pools** in the
 My team header empties every pool, with an **undo** until the next change.
 
+## Asking for a hero
+
+With [voice](voice.md) on, *"show me a mid with a blink who beats their carry"*
+turns the grid into the answer: heroes who fit come first, the best five are
+framed and numbered, everyone else is dimmed. The figure on a tile is what was
+asked and nothing else — here the edge over their carry — so the order differs
+from the pick list, which weighs the whole draft. A question that names nobody,
+such as *"a mid with a stun"*, is ranked as the pick list is.
+
+*"Who should I ban against their mid?"* does the same in the **Best to ban**
+order, with **My ban** armed, so a click on an answer bans that hero. The seat
+or hero asked about has to be on the board: with no enemy mid there, the strip
+says so and the grid stays as it was.
+
+The answer follows the board as it changes. It goes away with **Clear**, `Esc`,
+a new sort or position, when you pick (or, for a ban, ban) a hero, or with the
+next thing you say, unless it was not understood.
+
+Which heroes have a blink, a stun, a silence, invisibility or a heal is a
+hand-written list in `src/lib/heroTraits.ts`. The ranking is
+`src/lib/heroQuestion.ts`.
+
 ## Rebalancing your five
 
 Every other panel helps you choose the *next* hero. **Rebalance** is for the

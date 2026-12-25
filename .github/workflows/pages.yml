@@ -33,6 +33,8 @@ jobs:
       - run: npm ci
         env:
           ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+          # Only voice uses it, and only on a person's own computer.
+          ONNXRUNTIME_NODE_INSTALL: skip
 
       # A failing test keeps the last good version of the site live.
       - run: npm test

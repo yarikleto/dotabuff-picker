@@ -184,6 +184,7 @@ export function useDraft() {
   const clearSlot = useCallback((slot: Slot) => dispatch({ type: "clearSlot", slot }), []);
   const swapTeams = useCallback(() => dispatch({ type: "swapTeams" }), []);
   const reset = useCallback(() => dispatch({ type: "reset" }), []);
+  const replace = useCallback((next: DraftState) => dispatch({ type: "replace", state: next }), []);
 
   const total = state.mine.length + state.enemy.length + state.banned.length;
 
@@ -201,6 +202,7 @@ export function useDraft() {
     clearSlot,
     swapTeams,
     reset,
+    replace,
     total,
   };
 }

@@ -16,6 +16,7 @@
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "typecheck": "tsc -b --force",
+    "voice": "vite build --mode voice --outDir dist-voice --logLevel warn && node scripts/voice.mjs",
     "refresh": "node scripts/refresh.mjs",
     "roster": "node scripts/roster.mjs",
     "scrape": "node scripts/scrape.mjs",
@@ -40,6 +41,7 @@
     "@vitejs/plugin-react": "^6.0.5",
     "electron": "^43.8.1",
     "jsdom": "^30.0.1",
+    "onnxruntime-node": "^1.31.1",
     "typescript": "^5.6.3",
     "vite": "^8.4.4"
   }

@@ -290,8 +290,8 @@ export function BanPanel({
       {loose.length > 0 && (
         <div className="ban-loose">
           <p className="muted ban-loose-head">
-            {loose.length} ban{loose.length === 1 ? "" : "s"} with no side — restored from an older
-            draft. Say whose they were to let them count as evidence.
+            {loose.length} ban{loose.length === 1 ? "" : "s"} with no side. Say whose they were to
+            let them count as evidence.
           </p>
           <ul className="team-list ban-list">
             {loose.map((ban) => {

@@ -1,5 +1,6 @@
 node_modules
 dist
+dist-voice
 scripts/.cache
 tsconfig.tsbuildinfo
 vite.config.ts.timestamp-*

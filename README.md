@@ -91,6 +91,7 @@ the counters do not count towards the patch.
 | Click a face under **Best with** | Adds that hero to your team |
 | **Draft analysis** in the top bar | The win chance, the game plan, the matchup map and the full breakdown of the draft on the board |
 | **Rebalance** in the top bar | The same five heroes in better seats, when there are any |
+| Hold `Space` and talk | Says the picks and bans instead of clicking them, or asks for a hero. Only when the picker runs on your computer — see [Voice](docs/voice.md) |
 | **+ pool** in an open row of **My team**, then heroes in the grid | Fills a teammate's hero pool for that position; the pick list puts those heroes first — see [Role pools](docs/ui.md#role-pools) |
 
 Your picks are green, the enemy's are red, bans are greyed out and crossed
@@ -141,6 +142,18 @@ The picker is a static site: the page reads plain JSON from `public/data/` at
 runtime, and `.github/workflows/pages.yml` tests, builds and publishes it to
 GitHub Pages on every push to `main`. Setup, caching and why every path in the
 build is relative: [docs/website.md](docs/website.md).
+
+### With voice
+
+```bash
+brew install llama.cpp
+npm run voice      # http://localhost:5190
+```
+
+Hold `Space`, say *"they banned Lion, we picked Axe offlane, show me a mid who
+beats their carry"*, let go, and the board fills in. The speech and language
+models run on your computer and are downloaded once, about 5.4 GB:
+[docs/voice.md](docs/voice.md).
 
 ## Development
 
@@ -195,6 +208,13 @@ src/lib/positions.ts         STRATZ counts -> positions for the chosen rank band
 src/lib/lanes.ts             lane outcomes: expectation, pairing effects, counters by seat
 src/lib/search.ts            hero search: nicknames, internal names, typos (unit-tested)
 src/lib/draftState.ts        the draft reducer (pure)
+src/lib/heroQuestion.ts      heroes for "a mid with a blink who beats their carry" (unit-tested)
+src/lib/heroTraits.ts        which heroes have a blink, a stun, a silence…
+src/lib/voiceCommands.ts     one speech played on the board (unit-tested)
+scripts/voice.mjs            npm run voice: the server behind the Talk button
+scripts/voice-ears.mjs       sound -> spectrogram, letters -> words (unit-tested)
+scripts/voice-prompt.mjs     words -> draft commands (unit-tested)
+scripts/voice-language.mjs   English: hero nicknames, rules, examples
 src/components/HeroCard.tsx  the hover breakdown behind each tile's i icon
 src/components/DraftAnalysis.tsx  the panel behind the Draft analysis button
 src/components/Rebalance.tsx the reshuffle shortlist behind the top-bar button

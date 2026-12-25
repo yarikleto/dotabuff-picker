@@ -61,6 +61,14 @@ and breaks on Pages, where `/` belongs to `OWNER.github.io` rather than this
 site. Asset URLs in code are built on `import.meta.env.BASE_URL`, as
 `src/lib/dataset.ts` does.
 
+## No voice here
+
+Voice needs a server with two models behind it, and Pages serves files only. So
+the published build shows **Talk** disabled, with a popup that says how to run
+the picker locally. The build with voice is a separate one, `vite build --mode
+voice`, which `npm run voice` writes into `dist-voice/`. See
+[voice.md](voice.md).
+
 ## Storage
 
 Every project site under `OWNER.github.io` shares one origin, and with it one

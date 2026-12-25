@@ -11,6 +11,7 @@ npm install
 npm run dev             # http://localhost:5180
 npm test                # scripts/ and src/lib/ under node --test
 npm run build           # typecheck + production bundle into dist/
+npm run voice           # http://localhost:5190, the picker with voice; needs llama.cpp, see docs/voice.md
 npm run refresh         # recollect every data set, then the README blocks
 npm run calibrate -- --dry-run   # fit and report the win-chance model without writing (refresh -- --steps=calibrate writes it)
 npm run readme          # the README blocks alone, from public/data/ and the project links
@@ -46,6 +47,8 @@ npm run readme:images   # re-render docs/assets/banner.jpg and screenshot.jpg
 - Electron is a devDependency for two scripts, never for the site: the Dotabuff
   scraper's browser route (`scripts/scrape-electron.mjs`, which gets past
   Cloudflare where plain Node gets a 403) and `npm run readme:images`.
+- Voice exists only in the build `npm run voice` makes (`--mode voice`). The
+  published site shows its button disabled and says why.
 - `localStorage` keys start with `dotabuff-picker.` — every project site under
   one `github.io` account shares an origin.
 - Pure logic sits in modules with a test file beside them (`scripts/parse.mjs`,
