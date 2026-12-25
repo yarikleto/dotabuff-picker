@@ -2,8 +2,10 @@
 
 <img src="docs/assets/banner.jpg" alt="Dota 2 Draft Picker — counter-picks, synergies and lane matchups for every pick and ban" width="100%">
 
-<!-- badges:start — written by `npm run readme` from the source overview and project links; change scripts/readme-status.mjs, not this block -->
+<!-- badges:start — written by `npm run readme` from public/data and project links; change scripts/readme-status.mjs, not this block -->
 <p>
+  <a href="https://www.dota2.com/patches"><img alt="Data patch: 7.42a" src="https://img.shields.io/badge/data_patch-7.42a-38b45f?style=flat-square&amp;logo=dota2&amp;logoColor=white"></a>
+  <a href="#the-data"><img alt="Data updated: Dec 25, 2026" src="https://img.shields.io/badge/data_updated-Dec_25%2C_2026-3b4654?style=flat-square"></a>
   <a href="#the-data"><img alt="Data from Dotabuff, STRATZ and OpenDota" src="https://img.shields.io/badge/data-Dotabuff_%C2%B7_STRATZ_%C2%B7_OpenDota-3b4654?style=flat-square"></a>
   <a href="#license"><img alt="Code license: MIT" src="https://img.shields.io/badge/code_license-MIT-3b4654?style=flat-square"></a>
   <a href="https://github.com/yarikleto/dotabuff-picker/actions/workflows/pages.yml"><img alt="Site deploy status" src="https://img.shields.io/github/actions/workflow/status/yarikleto/dotabuff-picker/pages.yml?branch=main&amp;label=site&amp;style=flat-square&amp;logo=github"></a>
@@ -67,8 +69,11 @@ The derivation, the weights and the known blind spots are in
 
 The picker reads the committed files in `public/data/`. Check the app's data
 status and the files' metadata for collection dates, sample sizes and coverage.
-These change with each refresh and are not duplicated here. Dotabuff's matchup
-pages do not provide a recorded date range for the counters.
+Of those, only two are repeated in the badges at the top: **data patch**, the
+patch or patches the match samples were played on (red once a newer one was out
+at the last refresh), and **data updated**, the day the oldest file was
+collected. Dotabuff's matchup pages do not provide a recorded date range, so
+the counters do not count towards the patch.
 
 ## Using it
 
@@ -127,8 +132,8 @@ git push
 
 `refresh` brings the hero roster up to date, runs every collector — counters
 from Dotabuff, positions and lane outcomes from STRATZ, synergies and game
-lengths from OpenDota, portraits from Valve — and refits the win-chance model. The final README step checks the
-source overview and project links; it does not copy data snapshots. A failing step does not stop the others,
+lengths from OpenDota, portraits from Valve — and refits the win-chance model. The final README step updates
+the data patch and update date at the top of this page. A failing step does not stop the others,
 an interrupted one picks up from its own cache, and the summary lists the age
 of every file and the exact command that retries what failed. The push
 publishes the site.
@@ -197,8 +202,9 @@ scripts/timings.mjs          win rate by game length, same pipeline (unit-tested
 scripts/positions.mjs        STRATZ position counts for three rank bands (unit-tested)
 scripts/lanes.mjs            STRATZ lane outcomes: weeks, caching, folding (unit-tested)
 scripts/stratz.mjs           STRATZ client: token, pacing, hero ids, weeks (unit-tested)
-scripts/readme.mjs           the README source overview and project links
-scripts/readme-status.mjs    README formatting and data summaries (pure, unit-tested)
+scripts/opendota.mjs         OpenDota client: rate limits, explorer queries (unit-tested)
+scripts/readme.mjs           the README's badges and source overview
+scripts/readme-status.mjs    README formatting, patch spans and data summaries (pure, unit-tested)
 scripts/readme-images.mjs    renders docs/assets/banner.jpg and screenshot.jpg
 scripts/app-scheme.mjs       app:// URL -> file in dist/ for readme-images (pure, unit-tested)
 src/lib/scoring.ts           matchup and synergy maths, lane weighting, the ranking

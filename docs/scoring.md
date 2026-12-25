@@ -161,12 +161,12 @@ but −6.3 at Immortal. The band goes on choosing the pick list's positions.
   alone, when any bin of 1,000 or more team-games misses by more than 3 points,
   or when a weight that can only be positive is not.
 
-At the time of writing, the committed calibration: 418,183 games, τ = 0.5 — a tie across the six
+At the time of writing, the committed calibration: 439,960 games, τ = 0.5 — a tie across the six
 thresholds tried, since the deficit weight fits positive and is pinned at zero
-whichever one is picked — held-out log-loss 0.6712 against 0.6914 for the
+whichever one is picked — held-out log-loss 0.6725 against 0.6930 for the
 Radiant term alone, AUC 0.61, figures shown between 15% and 85%. Out of fold,
-drafts near 23.2% won 22.0% of theirs (3,218 team-games), near 32.9% won 33.2%
-(39,061), and near 42.6% won 42.6% (125,854).
+drafts near 23.2% won 22.5% of theirs (3,655 team-games), near 32.9% won 32.8%
+(41,810), and near 42.6% won 42.6% (131,632).
 
 The breakdown under the headline gives each group — roles, matchups, cohesion,
 heroes, timing — its exact Shapley value in points of win chance, so the parts

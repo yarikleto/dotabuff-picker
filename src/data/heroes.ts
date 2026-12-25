@@ -20,6 +20,7 @@ export const BASE_HEROES: BaseHero[] = [
   { slug: "bane", name: "Bane", attr: "uni", steam: "bane" },
   { slug: "batrider", name: "Batrider", attr: "uni", steam: "batrider" },
   { slug: "beastmaster", name: "Beastmaster", attr: "uni", steam: "beastmaster" },
+  { slug: "bex-bogg", name: "Bex & Bogg", attr: "int", steam: "bex" },
   { slug: "bloodseeker", name: "Bloodseeker", attr: "agi", steam: "bloodseeker" },
   { slug: "bounty-hunter", name: "Bounty Hunter", attr: "agi", steam: "bounty_hunter" },
   { slug: "brewmaster", name: "Brewmaster", attr: "uni", steam: "brewmaster" },
