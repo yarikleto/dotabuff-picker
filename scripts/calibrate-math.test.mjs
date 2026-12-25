@@ -5,6 +5,7 @@ import {
   calibratedRange,
   calibrationProblems,
   calibrationWindow,
+  emptySamples,
   fitCalibration,
   fitLogistic,
   logLoss,
@@ -136,4 +137,11 @@ test("the calibration window starts below both samples", () => {
   );
   assert.equal(calibrationWindow({ matchIdRange: [500, 900] }, null), 500);
   assert.equal(calibrationWindow(null, {}), null);
+});
+
+test("an OpenDota file without matches is named before the fit can turn singular", () => {
+  const full = { matches: 600_000 };
+  assert.deepEqual(emptySamples({ synergies: full, timings: full }), []);
+  assert.deepEqual(emptySamples({ synergies: full, timings: { matches: 0, timings: {} } }), ["timings.json"]);
+  assert.deepEqual(emptySamples({ synergies: null, timings: null }), ["synergies.json", "timings.json"]);
 });

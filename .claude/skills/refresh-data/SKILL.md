@@ -1,6 +1,6 @@
 ---
 name: refresh-data
-description: Refresh, verify and publish this repository's draft-picker data — the hero roster, Dotabuff counters, STRATZ positions and lane outcomes, OpenDota synergies and game lengths, hero portraits and the README source overview — with `npm run refresh`, then commit it for the GitHub Pages site. Use when asked to update or refresh the data or the heroes, after a Dota 2 patch or a new hero, when the app shows aging data, or when the site shows old numbers.
+description: Refresh, verify and publish this repository's draft-picker data — the hero roster, Dotabuff counters, STRATZ positions and lane outcomes, OpenDota synergies and game lengths, hero portraits and the README's data badges — with `npm run refresh`, then commit it for the GitHub Pages site. Use when asked to update or refresh the data or the heroes, after a Dota 2 patch or a new hero, when the README's data patch badge is behind the game or the app shows aging data, or when the site shows old numbers.
 ---
 
 # Refresh the picker's data
@@ -60,12 +60,14 @@ replaces any browser-driven Dotabuff scraping skill.
    - "STRATZ refused the token" → the token rule above.
    - "hourly STRATZ budget is spent" → retry after the top of the hour; what
      was fetched is cached.
-   - OpenDota timeouts or rate limits → retry within a day; the pass resumes
+   - "OpenDota's rate limit is reached; waiting 60s" is normal, not a failure.
+     A step that still fails on OpenDota → retry within a day; the pass resumes
      from `scripts/.cache/*-progress.json`.
    - `calibrate` "failed its checks" → it names the check and leaves the old
      `calibration.json`; retry once the OpenDota steps are `ok`, and never edit
      the file or loosen a guardrail to get past it.
-   - `readme` failed → retry `npm run readme`; it runs offline.
+   - `readme` could not reach Valve or OpenDota → retry `npm run readme` later;
+     until then the data patch badge covers only the windows it could date.
 4. **Verify against the files, not the summary.** Quote these figures in the
    report:
    - `npm run scrape -- --recompute-roles` ends with a sanity line close to
@@ -78,14 +80,19 @@ replaces any browser-driven Dotabuff scraping skill.
    - Check each data file's metadata: windows should move forward and samples
      should remain comparable. Retry a step whose sample unexpectedly halved.
    - After `calibrate`, check the figures in docs/scoring.md against
-     public/data/calibration.json. Keep snapshot figures out of README.md.
+     public/data/calibration.json.
+   - The README's data patch badge: green is one patch, gold letter patches of
+     one version, orange a span across a major patch (expected right after one,
+     see below), red data older than the latest patch: something did not
+     refresh. "Data updated" is the oldest file's date, so it should be today.
+     Keep other snapshot figures out of README.md.
 5. **Check new heroes.** When `git diff src/data/heroes.ts` shows an entry, its
    slug should be the hero's name the way Dotabuff writes it in
    `dotabuff.com/heroes/<slug>` (lowercase, hyphenated), and
    `public/heroes/<slug>.png` should exist. Name the new heroes in the report.
 6. **Test and build.** `npm test && npm run build`. Both must pass. `npm test`
    includes `scripts/readme-sync.test.mjs`, which fails when README.md no
-   longer matches the stable source overview and project links — the fix is `npm run readme`, never an edit
+   longer matches `public/data/` and the project links — the fix is `npm run readme`, never an edit
    to the test or the blocks.
 7. **Commit the data and what describes it, nothing else.**
 

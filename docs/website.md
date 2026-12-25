@@ -37,7 +37,7 @@ git push
 
 That is the whole release. `refresh` rewrites the files in `public/data/`, adds
 any new hero to `src/data/heroes.ts`, downloads its portrait into
-`public/heroes/` and rewrites the README's badges and data table to match; the
+`public/heroes/` and rewrites the README's badges to match; the
 push runs the workflow, and the site serves the new numbers a few minutes
 later. The date in the top bar is `generatedAt` from `matchups.json` — the
 quickest check that a deploy went out. The full routine, with the checks before

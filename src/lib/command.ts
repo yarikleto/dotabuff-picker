@@ -207,6 +207,32 @@ type Word =
 // Any script, so words in another language are reported as unknown rather than vanishing.
 const TOKEN = /[\p{L}\p{N}_]+(?:['-][\p{L}\p{N}_]+)*|[,;.:&+!?]/gu;
 
+/**
+ * "Bex & Bogg" is one hero, not two clauses: a name with a break word inside it
+ * becomes one token before the breaks are read. At the end of the text its last
+ * word may be partial, so the name holds together while it is being typed.
+ */
+function joinNames(index: SearchIndexEntry[], tokens: string[]): string[] {
+  const names = index
+    .flatMap((entry) => [entry.name, ...entry.aliases])
+    .map((name) => name.split(" "))
+    .filter((name) => name.some((word) => BREAK_WORDS.has(word)));
+  const joined: string[] = [];
+  for (let i = 0; i < tokens.length; ) {
+    const name = names.find((words) =>
+      words.every((word, j) => {
+        const token = tokens[i + j];
+        const typing = j === words.length - 1 && i + j === tokens.length - 1;
+        return token !== undefined && (token === word || (typing && word.startsWith(token)));
+      }),
+    );
+    const length = name?.length ?? 1;
+    joined.push(tokens.slice(i, i + length).join(" "));
+    i += length;
+  }
+  return joined;
+}
+
 function classify(tokens: string[]): Word[] {
   const words: Word[] = [];
   for (let i = 0; i < tokens.length; i++) {
@@ -398,7 +424,7 @@ function resolveRun(index: SearchIndexEntry[], run: Run): Resolved {
 
 export function readCommand(index: SearchIndexEntry[], raw: string): CommandRead {
   const tokens = raw.toLowerCase().replace(/’/g, "'").match(TOKEN) ?? [];
-  const words = classify(tokens);
+  const words = classify(joinNames(index, tokens));
   const keywords = words.filter((w) => w.kind !== "text" && w.kind !== "filler").length;
   const clauses = toClauses(words);
   const lastClause = clauses[clauses.length - 1];

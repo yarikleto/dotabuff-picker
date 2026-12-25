@@ -10,14 +10,15 @@ import {
   describeData,
   formatSpan,
   formatWindow,
+  lastUpdated,
   patchAt,
   patchesBetween,
   periodWindow,
   projectLinks,
   readPatches,
-  readmeDrift,
   replaceBlock,
   spanColor,
+  writtenPatch,
 } from "./readme-status.mjs";
 
 const at = (iso) => Date.parse(iso);
@@ -159,10 +160,10 @@ test("the repository field gives the site and repo links in any form npm accepts
 test("the badge block links the site and deploy status only when it knows where they are", () => {
   const rows = describeData(FILES, { sampleWindows: WINDOWS });
   const patch = dataPatch(rows, PATCHES, at("2026-09-22T00:00:00Z"));
+  const updated = lastUpdated(rows);
   const withLinks = badgeBlock({
-    rows,
     patch,
-    heroes: 127,
+    updated,
     links: {
       site: "https://owner.github.io/repo/",
       slug: "owner/repo",
@@ -171,13 +172,13 @@ test("the badge block links the site and deploy status only when it knows where 
     },
   });
   assert.match(withLinks, /alt="Data patch: 7\.41e – 7\.41f"/);
-  assert.match(withLinks, /alt="Data collected Sep 19, 2026"/);
+  assert.match(withLinks, /alt="Data updated: Sep 19, 2026"/);
   assert.match(withLinks, /workflow\/status\/owner\/repo\/pages\.yml/);
   assert.match(withLinks, /alt="Code license: MIT"/);
   assert.match(withLinks, /<h3><a href="https:\/\/owner\.github\.io\/repo\/">Open the picker →<\/a><\/h3>/);
   assert.doesNotMatch(withLinks, /src="[^"]*"[^>]*src=/, "one src per tag");
 
-  const bare = badgeBlock({ rows, patch, heroes: 127, links: { site: null, slug: null, repo: null } });
+  const bare = badgeBlock({ patch, updated, links: { site: null, slug: null, repo: null } });
   assert.doesNotMatch(bare, /workflow\/status|Open the picker|Code license/);
 });
 
@@ -200,39 +201,24 @@ test("a block is replaced between its markers and nowhere else", () => {
   assert.throws(() => replaceBlock("# no markers", "data", "x"), /no <!-- data:start -->/);
 });
 
-test("a README written from the files has no drift; refreshed files show exactly what moved", () => {
-  const rows = describeData(FILES, { sampleWindows: WINDOWS });
-  const patch = dataPatch(rows, PATCHES, at("2026-09-22T00:00:00Z"));
-  const readme = [
-    "<!-- badges:start -->",
-    badgeBlock({ rows, patch, heroes: 2, links: { site: null, slug: null, repo: null } }),
-    "<!-- badges:end -->",
-    "<!-- data:start -->",
-    dataTable(rows, PATCHES),
-    "<!-- data:end -->",
-  ].join("\n");
-  assert.deepEqual(readmeDrift(readme, { files: FILES, heroes: 2 }), [], "undated OpenDota windows are not drift");
-
-  const refreshed = {
-    ...FILES,
-    matchups: { ...FILES.matchups, generatedAt: "2026-10-02T09:00:00.000Z" },
-    positions: { ...FILES.positions, period: ["2026-09-03", "2026-09-30"] },
-    synergies: { ...FILES.synergies, matches: 601_000 },
-  };
-  const drift = readmeDrift(readme, { files: refreshed, heroes: 3 });
-  const text = drift.join("\n");
-  assert.match(text, /heroes badge should say 3/);
-  assert.match(text, /Counters: the table says "read Sep 19, 2026", the file "read Oct 2, 2026"/);
-  assert.match(text, /Positions by rank: the table says "Aug 20 – Sep 16, 2026", the file "Sep 3 – Sep 30, 2026"/);
-  assert.match(text, /Synergies: the table says "589,508 matches", the file "601,000 matches"/);
-  assert.equal(drift.length, 4, text);
+test("the data is only as updated as its least recently collected file", () => {
+  const stale = { ...FILES, timings: { ...FILES.timings, generatedAt: "2026-07-01T00:00:00.000Z" } };
+  assert.equal(lastUpdated(describeData(stale)), at("2026-07-01T00:00:00Z"));
+  assert.equal(lastUpdated(describeData({})), null);
+  const links = { site: null, slug: null, repo: null };
+  assert.match(badgeBlock({ patch: { label: "unknown", color: COLORS.neutral }, updated: null, links }), /Data updated: not yet/);
 });
 
-test("a README without its blocks reports both badges and every row", () => {
-  const drift = readmeDrift("# nothing generated here", { files: FILES, heroes: 2 });
-  assert.match(drift.join("\n"), /collected badge should say "Data collected Sep 19, 2026"/);
-  assert.match(drift.join("\n"), /heroes badge should say 2/);
-  assert.equal(drift.filter((d) => d.startsWith("the data table has no")).length, 6);
+test("the patch badge reads back out of the README it was written to", () => {
+  const links = { site: null, slug: null, repo: null };
+  for (const patch of [
+    { label: "7.41e – 7.41f", color: COLORS.letterPatches },
+    { label: "7.42a", color: COLORS.onePatch },
+    { label: "unknown", color: COLORS.neutral },
+  ]) {
+    assert.deepEqual(writtenPatch(badgeBlock({ patch, updated: null, links })), patch);
+  }
+  assert.equal(writtenPatch("# no badges"), null);
 });
 
 test("the win model is dated by its match ids, like the other OpenDota samples", () => {

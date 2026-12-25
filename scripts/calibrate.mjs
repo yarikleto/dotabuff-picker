@@ -25,7 +25,8 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { assignPositions } from "./assign.mjs";
-import { calibrationProblems, calibrationWindow, fitCalibration } from "./calibrate-math.mjs";
+import { calibrationProblems, calibrationWindow, emptySamples, fitCalibration } from "./calibrate-math.mjs";
+import { API, RateLimitError, createClient } from "./opendota.mjs";
 import { BASE_HEROES } from "../src/data/heroes.ts";
 import { buildDataset } from "../src/lib/dataset.ts";
 import { withRankBand } from "../src/lib/positions.ts";
@@ -35,7 +36,6 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const DATA = join(ROOT, "public", "data");
 const OUT_FILE = join(DATA, "calibration.json");
 const CACHE_FILE = join(ROOT, "scripts", ".cache", "calibration-matches.json");
-const API = "https://api.opendota.com/api";
 
 // ---------------------------------------------------------------- CLI options
 
@@ -85,6 +85,7 @@ const SANITY = [
 const log = (...a) => console.log(...a);
 const warn = (...a) => console.warn("  !", ...a);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const { getJson, explorer, requestMs } = createClient({ key: options.key, timeoutMs: options.timeout, warn });
 
 async function readJson(file) {
   try {
@@ -92,34 +93,6 @@ async function readJson(file) {
   } catch {
     return null;
   }
-}
-
-// ------------------------------------------------------------------- fetching
-
-async function getJson(url) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), options.timeout);
-  try {
-    const res = await fetch(url, {
-      signal: controller.signal,
-      headers: { Accept: "application/json", "User-Agent": "dotabuff-picker/1.0" },
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return await res.json();
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-/** Run one SQL statement against OpenDota's explorer. Returns its rows. */
-async function explorer(sql) {
-  const url =
-    `${API}/explorer?sql=${encodeURIComponent(sql.replace(/\s+/g, " ").trim())}` +
-    (options.key ? `&api_key=${encodeURIComponent(options.key)}` : "");
-  const body = await getJson(url);
-  if (body?.err) throw new Error(String(body.err));
-  if (!Array.isArray(body?.rows)) throw new Error("no rows in response");
-  return body.rows;
 }
 
 /** OpenDota hero id -> our slug, matched on Valve's internal name. */
@@ -165,11 +138,11 @@ async function collect(below) {
       warn("reached the start of the table");
       break;
     }
-    const started = Date.now();
     let found;
     try {
       found = await explorer(windowSql(lo, hi));
     } catch (err) {
+      if (err instanceof RateLimitError) throw err;
       const narrower = Math.max(20_000, Math.floor(width / 2));
       if (narrower === width) throw err;
       warn(`window of ${width.toLocaleString()} ids failed (${err.message}); retrying at ${narrower.toLocaleString()}`);
@@ -183,7 +156,7 @@ async function collect(below) {
       if (!r || !d) continue;
       rows.push([Number(m.id), r, d, m.w === true || m.w === "t" || m.w === 1 ? 1 : 0]);
     }
-    const elapsed = Date.now() - started;
+    const elapsed = requestMs();
     log(
       `  ${rows.length.toLocaleString().padStart(9)} line-ups · ids ${lo.toLocaleString()}–${hi.toLocaleString()} · ` +
         `${(elapsed / 1000).toFixed(1)}s`,
@@ -273,6 +246,10 @@ async function main() {
     lanes: await readJson(join(DATA, "lanes.json")),
   };
   if (!files.matchups) throw new Error("public/data/matchups.json is missing — run the counters step first");
+  const missing = emptySamples(files);
+  if (missing.length) {
+    throw new Error(`no matches in ${missing.join(" or ")} — run the synergies and timings steps first`);
+  }
   const below = calibrationWindow(files.synergies, files.timings);
   if (below === null) {
     throw new Error("synergies.json and timings.json record no matchIdRange — run the synergies and timings steps first");

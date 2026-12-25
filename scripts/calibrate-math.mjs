@@ -323,3 +323,13 @@ export function calibrationWindow(synergies, timings) {
     .filter((n) => Number.isFinite(n) && n > 0);
   return lows.length ? Math.min(...lows) : null;
 }
+
+/**
+ * The OpenDota files that are missing or hold no matches. Without them the
+ * cohesion or timing feature is zero in every game, and the fit fails as a
+ * singular system that says nothing about which file is at fault.
+ */
+export const emptySamples = ({ synergies, timings }) =>
+  Object.entries({ "synergies.json": synergies, "timings.json": timings })
+    .filter(([, file]) => !(Number(file?.matches) > 0))
+    .map(([name]) => name);

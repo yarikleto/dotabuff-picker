@@ -27,6 +27,7 @@ import { spawn } from "node:child_process";
 import { readdir, readFile, stat } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { writtenPatch } from "./readme-status.mjs";
 import { parseEntries } from "./roster.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -169,16 +170,16 @@ const STEPS = [
   },
   {
     key: "readme",
-    what: "the README source overview and project links",
+    what: "the README's patch and update-date badges, and its source overview",
     script: "readme.mjs",
     args: [],
-    // Keep the source overview and project links consistent on every run.
+    // Joins any run that includes another step: the commit that carries new
+    // numbers has to carry the badges that date them.
     trailing: true,
     describe: async () => {
       try {
-        await readFile(join(ROOT, "README.md"), "utf8");
-
-        return { detail: "source overview and project links", at: null };
+        const patch = writtenPatch(await readFile(join(ROOT, "README.md"), "utf8"));
+        return patch ? { detail: `data patch ${patch.label}`, at: null } : null;
       } catch {
         return null;
       }

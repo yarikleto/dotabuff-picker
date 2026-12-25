@@ -21,13 +21,13 @@ steps is misbehaving and you want to drive it by hand.
 | `lanes` | STRATZ `heroStats.laneOutcome` | `public/data/lanes.json` | Needs a free API token — [see below](#the-stratz-token) |
 | `portraits` | Valve's CDN | `public/heroes/*.png` | No |
 | `calibrate` | OpenDota `public_matches`, the files above | `public/data/calibration.json` | No |
-| `readme` | source descriptions, project links | the stable source overview in `README.md` | No |
+| `readme` | the files above, Valve's patch list, project links | the badges and source overview in `README.md` | No |
 
 They run in that order: the synergy pass reads positions out of `positions.json`,
 or out of `matchups.json` when that file is missing, and `calibrate` fits the
 win-chance model on the files every step before it wrote, from games older than
 the synergy and timing samples. `readme` goes last and joins
-any run that includes another step, `--steps` or not, to check the source overview and project links; `--skip=readme` leaves it out.
+any run that includes another step, `--steps` or not, so the data patch and update date in the README always match the files beside it; `--skip=readme` leaves it out.
 A failing step does not stop the rest, an interrupted step picks up from its
 own cache, and the exit code is non-zero if anything failed. Every step
 collects current data on every run: the OpenDota passes continue a saved run
@@ -62,7 +62,7 @@ remembered it was a separate script.
    shows the entry: its slug should match the hero's Dotabuff URL, and
    `public/heroes/<slug>.png` should exist.
 5. **Test and build.** `npm test && npm run build`. `npm test` also fails when
-   the README source overview or project links need regeneration;
+   the README's badges no longer match the files in `public/data/`;
    `npm run readme` brings them back in line.
 6. **Commit and push.**
 
@@ -380,10 +380,13 @@ hour. Everything fetched before the stop is cached.
 **`STRATZ returned no lane rows` for a week.** An outage upstream; rerun later.
 The previous `lanes.json` is untouched.
 
-**OpenDota times out or rate-limits.** Not a block, just load. The two OpenDota
-passes shrink their query window when it happens and resume from
-`scripts/.cache/*-progress.json`, so rerun within a day and they continue.
-`--fresh` starts over.
+**OpenDota times out or rate-limits.** Not a block, just load. Without a key it
+allows 60 calls a minute and charges ten for each explorer query, so a refresh
+reaches the limit in ordinary use: the step prints `waiting 60s` and carries on
+(`scripts/opendota.mjs`). On a timeout the two OpenDota passes shrink their
+query window instead. If either still fails, the step fails and the previous
+data file stays; rerun within a day and it continues from
+`scripts/.cache/*-progress.json`. `--fresh` starts over.
 
 ## The data files
 

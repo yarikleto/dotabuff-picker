@@ -26,12 +26,12 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { API, RateLimitError, createClient } from "./opendota.mjs";
 import { staleProgress } from "./progress.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const OUT_FILE = join(ROOT, "public", "data", "timings.json");
 const PROGRESS_FILE = join(ROOT, "scripts", ".cache", "timings-progress.json");
-const API = "https://api.opendota.com/api";
 
 /**
  * The windows the game is actually decided in, in seconds.
@@ -81,6 +81,7 @@ const options = {
 const log = (...a) => console.log(...a);
 const warn = (...a) => console.warn("  !", ...a);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const { getJson, explorer, requestMs } = createClient({ key: options.key, timeoutMs: options.timeout, warn });
 
 function progress(matches, target, label) {
   const width = 24;
@@ -89,33 +90,6 @@ function progress(matches, target, label) {
   const line = `  [${bar}] ${matches.toLocaleString().padStart(9)} matches  ${label}`;
   if (process.stdout.isTTY) process.stdout.write(`\r${line.padEnd(88)}`);
   else log(line);
-}
-
-// ------------------------------------------------------------------- fetching
-
-async function getJson(url) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), options.timeout);
-  try {
-    const res = await fetch(url, {
-      signal: controller.signal,
-      headers: { Accept: "application/json", "User-Agent": "dotabuff-picker/1.0" },
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return await res.json();
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-async function explorer(sql) {
-  const url =
-    `${API}/explorer?sql=${encodeURIComponent(sql.replace(/\s+/g, " ").trim())}` +
-    (options.key ? `&api_key=${encodeURIComponent(options.key)}` : "");
-  const body = await getJson(url);
-  if (body?.err) throw new Error(String(body.err));
-  if (!Array.isArray(body?.rows)) throw new Error("no rows in response");
-  return body.rows;
 }
 
 // ------------------------------------------------------------------- the SQL
@@ -344,15 +318,17 @@ async function collect() {
       break;
     }
 
-    const started = Date.now();
     let rows;
     try {
       rows = await explorer(windowSql(lo, hi));
     } catch (err) {
+      if (err instanceof RateLimitError) throw err;
       const narrower = Math.max(2_000, Math.floor(width / 2));
       if (narrower === width) {
-        warn(`window ${lo}-${hi} keeps failing (${err.message}); giving up here`);
-        break;
+        // Failing leaves the last complete file in place; a rerun resumes from here.
+        throw new Error(
+          `window ${lo}-${hi} keeps failing (${err.message}) after ${matches.toLocaleString()} matches`,
+        );
       }
       warn(`window of ${width.toLocaleString()} ids failed (${err.message}); retrying at ${narrower.toLocaleString()}`);
       width = narrower;
@@ -360,7 +336,7 @@ async function collect() {
       continue;
     }
 
-    const elapsed = Date.now() - started;
+    const elapsed = requestMs();
     const found = fold(rows, totals);
     matches += found;
     cursor = lo;
@@ -402,6 +378,7 @@ async function main() {
 
   const { totals, byId, matches, newest, cursor } = await collect();
   if (options.probe) return;
+  if (!matches) throw new Error("no matches collected — nothing written");
 
   const { table, kept, thin } = buildTimings(totals, byId, { minGames: options.minGames });
 

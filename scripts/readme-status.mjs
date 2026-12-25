@@ -1,7 +1,7 @@
 /**
  * The README's generated parts: the badge row under the banner and the table
- * of what the data covers. Pure — scripts/readme.mjs reads the files, fetches
- * the patch list and writes the README.
+ * of data sources. Pure — scripts/readme.mjs reads the files, fetches the
+ * patch list and writes the README.
  *
  * The data patch is worked out from the windows the files record, never from
  * the day they were written: four weeks of STRATZ rows collected two days into
@@ -234,25 +234,6 @@ const escapeHtml = (s) =>
 
 export const PATCH_FEED = "https://www.dota2.com/datafeed/patchnoteslist?language=english";
 
-/**
- * Read by shields.io on every view, so it moves the day Valve ships a patch —
- * next to the data patch, that is what shows the numbers have fallen behind.
- */
-export function latestPatchBadge() {
-  const query = new URLSearchParams({
-    url: PATCH_FEED,
-    query: "$.patches[-1:].patch_number",
-    label: "latest Dota patch",
-    color: COLORS.neutral,
-    style: "flat-square",
-    logo: "dota2",
-    logoColor: "white",
-    cacheSeconds: "3600",
-  });
-  const src = `https://img.shields.io/badge/dynamic/json?${query}`;
-  return `<a href="https://www.dota2.com/patches"><img alt="Latest Dota 2 patch" src="${escapeHtml(src)}"></a>`;
-}
-
 /** `repository` in any form npm accepts: `github:o/r`, an https or ssh URL, or `{ url }`. */
 export function projectLinks(pkg) {
   const raw = typeof pkg?.repository === "string" ? pkg.repository : pkg?.repository?.url;
@@ -266,16 +247,14 @@ export function projectLinks(pkg) {
   };
 }
 
-/** Heroes with counters, or the roster's size before there are any. */
-export const countHeroes = (matchups, rosterSize) =>
-  Object.keys(matchups?.matchups ?? {}).length || rosterSize;
-
-function oldestRead(rows) {
+/**
+ * When the data was last updated, as the least recently collected file: a run
+ * that refreshed one data set of six has not updated the data.
+ */
+export function lastUpdated(rows) {
   const reads = rows.filter((r) => r.file && r.read).map((r) => r.read);
   return reads.length ? Math.min(...reads) : null;
 }
-
-const collectedAlt = (oldest) => (oldest ? `Data collected ${formatDay(oldest)}` : "No data collected yet");
 
 /** The Covers cell, or null for an OpenDota sample nobody has dated yet. */
 function coversText(row) {
@@ -285,27 +264,19 @@ function coversText(row) {
   return null;
 }
 
-export function badgeBlock({ rows, patch, heroes, links, snapshot = true }) {
-  const oldest = oldestRead(rows);
-
-  const top = snapshot ? [
+/** `patch` is `{ label, color }` as `dataPatch` returns it; `updated` is in ms, or null. */
+export function badgeBlock({ patch, updated, links }) {
+  const day = updated ? formatDay(updated) : "not yet";
+  const badges = [
     badge({
       label: "data patch",
       message: patch.label,
       color: patch.color,
       logo: "dota2",
+      link: "https://www.dota2.com/patches",
       alt: `Data patch: ${patch.label}`,
     }),
-    latestPatchBadge(),
-    badge({
-      label: "collected",
-      message: oldest ? formatDay(oldest) : "not yet",
-      color: COLORS.neutral,
-      alt: collectedAlt(oldest),
-    }),
-    badge({ label: "heroes", message: String(heroes), color: COLORS.neutral }),
-  ] : [];
-  const bottom = [
+    badge({ label: "data updated", message: day, color: COLORS.neutral, link: "#the-data", alt: `Data updated: ${day}` }),
     badge({
       label: "data",
       message: "Dotabuff · STRATZ · OpenDota",
@@ -316,7 +287,7 @@ export function badgeBlock({ rows, patch, heroes, links, snapshot = true }) {
   ];
   // "code" in the label: the data beside it is not the project's to license.
   if (links.license) {
-    bottom.push(
+    badges.push(
       badge({
         label: "code license",
         message: links.license,
@@ -328,14 +299,14 @@ export function badgeBlock({ rows, patch, heroes, links, snapshot = true }) {
   }
   if (links.slug) {
     const status = new URLSearchParams({ branch: "main", label: "site", style: "flat-square", logo: "github" });
-    bottom.push(
+    badges.push(
       `<a href="${links.repo}/actions/workflows/pages.yml"><img alt="Site deploy status" src="${escapeHtml(
         `https://img.shields.io/github/actions/workflow/status/${links.slug}/pages.yml?${status}`,
       )}"></a>`,
     );
   }
 
-  const lines = ["<p>", ...top.map((b) => `  ${b}`), ...(top.length ? ["  <br>"] : []), ...bottom.map((b) => `  ${b}`), "</p>"];
+  const lines = ["<p>", ...badges.map((b) => `  ${b}`), "</p>"];
   if (links.site) {
     lines.push("", `<h3><a href="${escapeHtml(links.site)}">Open the picker →</a></h3>`);
   }
@@ -359,36 +330,13 @@ export function dataTable(rows, patches) {
 }
 
 /**
- * Where the README's generated blocks disagree with the data files, on the
- * facts that need neither the network nor the clock: the collection date, the
- * hero count, every row's sample, and the windows the files record. Patch
- * labels are left out — they depend on Valve's list and on the day they were
- * written, and a patch shipping must not fail a build.
+ * The data patch badge a README already carries, or null. It depends on Valve's
+ * list and on the day it was written, so an offline check has to take it as
+ * given: a patch shipping must not fail a build.
  */
-export function readmeDrift(readme, { files, heroes }) {
-  const rows = describeData(files);
-  const drift = [];
-
-  const collected = collectedAlt(oldestRead(rows));
-  if (!readme.includes(`alt="${escapeHtml(collected)}"`)) drift.push(`the collected badge should say "${collected}"`);
-  if (!readme.includes(`alt="heroes: ${heroes}"`)) drift.push(`the heroes badge should say ${heroes}`);
-
-  const table = readme.match(/<!-- data:start[^>]*-->([\s\S]*?)<!-- data:end -->/)?.[1] ?? "";
-  for (const row of rows) {
-    const line = table.split("\n").find((l) => l.startsWith(`| ${row.what} | ${row.source} |`));
-    if (!line) {
-      drift.push(`the data table has no ${row.what} row`);
-      continue;
-    }
-    const [, , , covers, sample] = line.split("|").map((cell) => cell.trim());
-    const wantSample = row.file ? (row.sample ?? "") : "";
-    if (sample !== wantSample) drift.push(`${row.what}: the table says "${sample}", the file "${wantSample}"`);
-    const wantCovers = coversText(row);
-    if (wantCovers !== null && covers !== wantCovers) {
-      drift.push(`${row.what}: the table says "${covers}", the file "${wantCovers}"`);
-    }
-  }
-  return drift;
+export function writtenPatch(readme) {
+  const [, label, color] = readme.match(/alt="Data patch: ([^"]+)" src="[^"]*-([0-9a-f]{6})\?/) ?? [];
+  return label ? { label, color } : null;
 }
 
 /**
@@ -399,11 +347,6 @@ export function replaceBlock(text, name, body) {
   const pattern = new RegExp(`(<!-- ${name}:start[^>]*-->)[\\s\\S]*?(<!-- ${name}:end -->)`);
   if (!pattern.test(text)) throw new Error(`README.md has no <!-- ${name}:start --> … <!-- ${name}:end --> block`);
   return text.replace(pattern, (_, start, end) => `${start}\n${body}\n${end}`);
-}
-
-/** README content describes sources, without a snapshot of collected data. */
-export function overviewBadges(links) {
-  return badgeBlock({ rows: [], links, snapshot: false });
 }
 
 export function overviewTable() {

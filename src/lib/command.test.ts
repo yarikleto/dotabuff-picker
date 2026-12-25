@@ -64,6 +64,18 @@ test("the phrasings from the request", () => {
   assert.deepEqual(read("we ban bruda").actions, [act("broodmother", "ban", "mine")]);
 });
 
+test("a hero whose name holds a separator is one hero, and the separator still separates", () => {
+  const bex = act("bex-bogg", "ban", "enemy");
+  for (const name of ["Bex & Bogg", "bex&bogg", "bex and bogg", "bex & bo"]) {
+    assert.deepEqual(read(`they banned ${name}`).actions, [bex], name);
+    assert.equal(read(name).isCommand, false, `"${name}" alone is a search`);
+  }
+  const lina = act("lina", "ban", "enemy");
+  assert.deepEqual(read("they banned bex & bogg and lina").actions, [bex, lina]);
+  assert.deepEqual(read("they banned lina & bex & bogg").actions, [lina, bex]);
+  assert.deepEqual(read("they banned bex & lina").actions, [bex, lina]);
+});
+
 test("side and action carry across a list", () => {
   assert.deepEqual(read("they banned lina, pl and am").actions, [
     act("lina", "ban", "enemy"),

@@ -9,6 +9,7 @@ const ALIASES: Record<string, string[]> = {
   "anti-mage": ["am", "magina"],
   "ancient-apparition": ["aa"],
   "arc-warden": ["aw", "arc"],
+  "bex-bogg": ["bex and bogg", "bex bogg", "bogg"],
   "bounty-hunter": ["bh"],
   "bloodseeker": ["bs", "seeker"],
   "bristleback": ["bb", "brist"],
