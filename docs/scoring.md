@@ -20,8 +20,8 @@ The second half of a draft is your own line-up, which Dotabuff says nothing
 about, so **synergies** come from OpenDota instead — see below.
 
 - **Pick score** = lane-weighted average advantage against the enemy heroes
-  drafted so far, plus `synergyWeight × average synergy with your own picks`,
-  plus `metaWeight × (seat worth − 50)`, minus an **early-game
+  drafted so far `× known / 5`, plus `synergyWeight × average synergy with your
+  own picks × known / 4`, plus `metaWeight × (seat worth − 50)`, minus an **early-game
   penalty** if the line-up this hero would join has nobody who functions before
   the median game length.
 - **Ban score** = the same ranking run from the enemy's seat: matchups against
@@ -29,6 +29,16 @@ about, so **synergies** come from OpenDota instead — see below.
   rank folded into the meta term. Whatever tops the enemy's own wish-list is the
   hero to take away — and the pick-rate term keeps the list on heroes people
   actually take, since banning a strong hero nobody picks is a wasted ban.
+
+The `known / 5` and `known / 4` are the share of a full board each average covers.
+One known enemy is a fifth of the matchups a hero will have, so +8 into them is
+worth 1.6 points, while the hero's own strength is there from the first pick. The
+averages used to count in full from the first enemy, which underweighted hero
+strength until the board filled. Fitted on 439,960 real games over boards of one
+to five enemies, a point of hero strength is worth 0.28 of a point on a full board
+of matchups and a point of synergy 0.88, which is where the defaults of 0.3 and 1
+come from. The gain is small: against one enemy the score's AUC goes from 0.526 to
+0.528, and on a full board from 0.539 to 0.540.
 
 The lane weighting is a weighted mean: an enemy you would share a lane with
 counts `1 + laneWeight` (2× by default), everyone else counts once. Losing your
@@ -55,11 +65,11 @@ game richest is booked as pos 1 — so a surplus carries some of the result it i
 meant to predict. The **seat worth** the meta term uses is the seat's win rate
 with any surplus over the hero's own record multiplied by
 `seatBonus / heroes` from the [calibration](#win-chance), the share of a point
-of seat bonus the fitted model finds is worth a point of hero strength: 0.23 in
+of seat bonus the fitted model finds is worth a point of hero strength: 0.33 in
 the committed fit. A seat below the hero's record is charged in full. At
-Divine+, Leshrac wins 61.7% of 2,397 pos 1 games against 51.9% overall; the
-seat estimate keeps 60.3%, and the meta term scores it as 53.8% — level with
-Spectre's 53.8% over 118,824 games rather than six points clear. The tile shows
+Divine+, Leshrac's pos 1 estimate is 56.6% against 50.1% overall, and the meta
+term scores it as 52.2% — below Spectre's 53.3% rather than three points clear
+of it. The tile shows
 the measured figure and the card shows both. Without `calibration.json` the
 seat's win rate is scored as it stands.
 
@@ -85,7 +95,7 @@ nor hero strength. The draft that retired it: Anti-Mage, Meepo, Sven,
 Lifestealer and Arc Warden, five cores, against Leshrac, Lina, Enigma, Bounty
 Hunter and Earthshaker. It read **−1.47, "Slight edge to them"**. Lifestealer at
 4 wins 39.6% of his games there and Arc Warden at 5 45.3%, and nothing in the
-headline knew. The calibrated model puts it at 16%, *You are being run over*,
+headline knew. The first calibrated model put it at 16%, *You are being run over*,
 with the seats the largest part of the deficit.
 
 ### The features
@@ -104,8 +114,8 @@ Every feature is mine minus theirs, so swapping the line-ups turns `p` into
 
 The chance is `σ(Σ weight × feature)`. Sums, not means: a pairwise edge is a
 marginal effect, and the combined effect of 25 of them is their sum. Fitted
-freely, the weights on summed matchups and summed hero strength land near 0.046
-and 0.054 per point, against the 0.04 an additive log-odds model predicts for
+freely, the weights on summed matchups and summed hero strength land near 0.043
+and 0.050 per point, against the 0.04 an additive log-odds model predicts for
 an even game. The mean was what made the old figure grow calmer as the board
 filled.
 
@@ -118,16 +128,18 @@ averaged four points or more below their heroes' own records won 25% (8 team-gam
 pilot the convex
 term brought those tail bins within noise; in the committed calibration its
 weight fitted positive at every threshold and is pinned at zero, so the seat
-penalty's linear weight (0.031 per point, about three times the bonus's 0.011)
-carries the whole off-role cost — and the five-cores draft still reads 16%.
+penalty's linear weight (0.025 per point, about one and a half times the bonus's
+0.016) carries the whole off-role cost. On the committed data the five-cores draft
+reads 35%: its seats still cost it 15 points, and its heroes' own win rates now
+give 17 back.
 Each refresh re-fits it; the term is kept so a fit that finds a convex cost can
 use it.
 
 Seat bonuses are weighted apart from seat penalties because STRATZ files
 positions partly by outcome: a Leshrac who ends the game richest is a pos 1
 Leshrac, so rare seats' win rates carry some of the result. Fitted separately, a
-point of bonus is worth about a third of a point of penalty in the committed fit
-(0.011 against 0.031); in the pilot, bonuses from seats under 15% of a hero's
+point of bonus is worth about two thirds of a point of penalty in the committed
+fit (0.016 against 0.025); in the pilot, bonuses from seats under 15% of a hero's
 games were worth no less than the rest.
 
 The Tuning sliders do not move the chance. The weights were fitted under fixed
@@ -161,12 +173,12 @@ but −6.3 at Immortal. The band goes on choosing the pick list's positions.
   alone, when any bin of 1,000 or more team-games misses by more than 3 points,
   or when a weight that can only be positive is not.
 
-At the time of writing, the committed calibration: 439,960 games, τ = 0.5 — a tie across the six
+At the time of writing, the committed calibration: 439,841 games, τ = 0.5 — a tie across the six
 thresholds tried, since the deficit weight fits positive and is pinned at zero
-whichever one is picked — held-out log-loss 0.6725 against 0.6930 for the
+whichever one is picked — held-out log-loss 0.6721 against 0.6930 for the
 Radiant term alone, AUC 0.61, figures shown between 15% and 85%. Out of fold,
-drafts near 23.2% won 22.5% of theirs (3,655 team-games), near 32.9% won 32.8%
-(41,810), and near 42.6% won 42.6% (131,632).
+drafts near 23.2% won 22.4% of theirs (3,939 team-games), near 32.8% won 33.0%
+(42,600), and near 42.6% won 42.7% (130,482).
 
 The breakdown under the headline gives each group — roles, matchups, cohesion,
 heroes, timing — its exact Shapley value in points of win chance, so the parts
@@ -194,8 +206,8 @@ Out of fold, drafts rated 18% won 19.8%, 23% won 23.8%, 28% won 27.6%, 33% won
 ### What it does not know
 
 Positions in calibration are inferred from each line-up, where the board books
-them; the weights are fitted at all ranks and applied to whichever band is on
-screen; the games are public pubs; and the model sees pairs and seats, not
+them; the weights are fitted at all ranks and the chance is read at all ranks,
+whatever band you play in; the games are public pubs; and the model sees pairs and seats, not
 trios. Each is a reason the figure is a chance rather than a certainty. The calibration games are only guaranteed older than the synergy and timing samples; hero win rates, seat records and matchups come from windows that may include them after a refresh, a small in-sample effect.
 
 ## Early game
@@ -243,8 +255,8 @@ per composition is one.
 Not one hero on the first side plays before 25 minutes. The penalty is
 `earlyWeight × (shortfall / 2)²` — **convex**, so the first scaling hero is free
 and the second nearly so (they are supposed to be there; a linear penalty would
-talk you out of the one carry every draft needs) and the third, fourth and
-fifth cost 2.25, 4 and 6.25 times what the second did. That is the shape the
+talk you out of the one carry every draft needs), and line-ups with three, four
+and five such heroes pay about 4, 9 and 16 times what one with two pays. That is the shape the
 problem actually has: nobody loses for owning a Medusa, they lose for owning a
 Medusa and four heroes who cannot buy her the twenty minutes.
 
@@ -272,18 +284,18 @@ shortfall as a feature and fits its weight like any other. In the pilot it came
 out indistinguishable from zero (0.015 ± 0.026) — in 389,352 real games a
 missing first half did not predict losses — and the draft above, Phantom
 Lancer, Ancient Apparition, Arc Warden, Silencer and Axe, read about 72%. In the
-committed calibration the term carries a real weight, 0.116 ± 0.035 per unit of
-shortfall, and that draft still reads about 72% under it: its 25 matchups add
-up to a lot. The penalty stays in the pick score, where it orders candidates,
+committed calibration the weight is 0.058 ± 0.029 per unit of shortfall, about
+two standard errors from zero, and that draft reads about 70%: its matchups and
+its heroes' win rates add up to a lot. The penalty stays in the pick score, where it orders candidates,
 and every calibration re-measures its weight in the verdict.
 
 Each pairing is read from both heroes' pages and averaged, which cancels most of
 the rounding noise. Matchups with fewer games than the **Min. sample** slider
-(500 by default) are ignored.
+(200 by default) are ignored.
 
 Open **Tuning** in the header to change the weights:
 
-- **Meta weight** — 0 is pure counter-picking; higher values favour heroes that
+- **Meta weight** — 0.3 by default, measured on real games; 0 is pure counter-picking; higher values favour heroes that
   are strong regardless of the matchup.
 - **Synergy weight** — how much your own line-up counts next to countering
   theirs. At 1 a point of synergy is worth a point of matchup advantage; 0 goes
@@ -363,6 +375,15 @@ rather than towards zero — a cell starts by agreeing with its pair and is only
 moved by what its own games show. Cells that end up agreeing anyway are left out
 of the file entirely, so `synergies.json` only carries the splits that say
 something.
+
+What a cell is held against is each hero's win rate *in that role*, added up from
+the cells of all their pairs, not their win rate over every role. Held against the
+latter, a hero who is simply poor as a core reads as bad chemistry with everyone he
+farms beside, and the seat terms charge for the same thing again: Gyrocopter
+averaged −0.6 with the whole pool at pos 1 and +0.8 at pos 4, and with the right
+baseline both are within 0.2 of zero. On 439,960 real games the old cells predicted
+nothing (−0.0013 ± 0.0014 log-odds a point). Correcting them takes the win chance's
+held-out log-loss from 0.67247 to 0.67214.
 
 The noise a cell is judged against is `var(cell) − var(pair)`, not `var(cell)`.
 A cell's games are a *subset* of its pair's, so the two readings share every
@@ -512,6 +533,11 @@ figures — spread, centre and `gamePerLane` — so it reads as the exact mirror
 from the other side. A pairing with none has an expected result
 and nothing else; its zero is not evidence and is not averaged in.
 
+After a lane swap carry meets carry and offlaner meets offlaner, and those pairs
+never have lanes on record: the file's row for that hero is about them in their
+usual seat. A swapped side lane is therefore read from the two heroes' records
+alone, with no pairing effect.
+
 Dragon Knight against Invoker in mid is the worked case: 12,226 lanes at 71.9%.
 Their records, 56.4% and 42.6%, predict about 63.5%; the other eight and a half
 points are this pairing, and at 0.30 they are worth +2.5 in games.
@@ -554,20 +580,25 @@ points.
 
 What is left is published against a slope of **one** rather than the fitted
 slope, so that `advantage + edge` is exactly the fit's prediction rather than a
-sum of two models. The fitted slope is **1.159**: a point of whole-game matchup
+sum of two models. The fitted slope is **1.155**: a point of whole-game matchup
 edge is worth about a sixth more when the two heroes stand in the same lane,
 and that sixth rides along in the published number.
 
 Each reading is then damped like everything else — `signal / (signal + its own
-noise)`, against a spread of real pairing effects measured the same way the
-synergies and the lane residuals are.
+noise)`, against the spread of real pairing effects *at that seat*, measured the
+same way the synergies and the lane residuals are.
 
-**On the live table.** 32,937 pairings, one per unordered pair and seat; the
-spread of real seat-specific effects is **1.01 points of win rate**, which is
-the same order as the whole matchup table's 1.4. It is quiet on most pairings —
-8.5% of readings reach a point after damping, 1.2% reach two — and loud on a
-few: Pudge at pos 1 against Axe is +2.7 over 3,948 lanes, Viper at mid against
-Huskar +3.1, Slark at mid against Earth Spirit +2.7.
+**On the live table.** 37,324 pairings. The spread of real effects is **1.1
+points of win rate** at pos 1, **2.2** in mid, **1.0** at pos 3 and **0.7** at
+pos 4, so one spread for the whole table damped mid too hard and pos 4 too
+little. 16% of readings reach a point after damping and 5% reach two: Pudge at
+pos 1 against Axe is +2.4 over 2,469 lanes, Viper at mid against Huskar +3.0,
+Slark at mid against Earth Spirit +2.2.
+
+**Pos 5 is not read.** On 439,960 real games its readings predicted nothing next
+to the other seats' (−0.003 and −0.007 ± 0.004 log-odds a point in the two halves,
+where face value is 0.04), and the held-out fit is better without them. A pos 5 is
+scored on the whole-game matchup alone.
 
 **It replicates.** Fitted separately on the first two weeks of the window and
 the last two, the same pairing's reading correlates at r = 0.52 over pairs with
@@ -654,9 +685,8 @@ An arrangement is offered on its figure when it adds at least one point of win
 chance (`CHANCE_GAIN`); one that puts a stranded hero back on a seat they play
 may cost up to five (`MAX_SEAT_CHANCE_COST`). That is a ceiling, not a price:
 the model charges for a bad seat, so freeing a hero usually adds chance, and
-five sits just under what it charges for a hero in the thinnest seats (7.4 points
-below their own figure, about five and three-quarter points of win chance on an
-even board) and above every repair the panel showed across 900 scrambled boards.
+five sits just over what it charges for a hero in the thinnest seats (7.4 points
+below their own figure, about four and a half points of win chance on an even board) and above every repair the panel showed across 900 scrambled boards.
 Gains print as points of win chance with the parts that moved.
 
 Without `calibration.json` the search keeps the objective it had before: the

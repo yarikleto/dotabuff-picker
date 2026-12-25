@@ -302,9 +302,9 @@ export function Suggestions({
                       {s.covered > 0 && (
                         <span
                           className={`tag tag-${tone(s.matchupScore)}`}
-                          title={`Head-to-head component of the score, from your side${
+                          title={`Average head-to-head, from your side${
                             mode === "ban" ? " — negative means this hero beats your line-up" : ""
-                          }`}
+                          }. Counts ${s.covered}/5 in the score: that much of a full line-up is known`}
                         >
                           h2h {formatSigned(mine(s.matchupScore), 2)}
                         </span>
@@ -314,8 +314,8 @@ export function Suggestions({
                           className={`tag tag-${tone(s.synergyScore)}`}
                           title={
                             mode === "ban"
-                              ? `How well this hero fits alongside the enemy's ${partners.length} pick(s) — the better they fit, the more the enemy wants them`
-                              : `How well this hero fits alongside your ${partners.length} pick(s), averaged`
+                              ? `How well this hero fits alongside the enemy's ${partners.length} pick(s) — the better they fit, the more the enemy wants them. Counts ${partners.length}/4 in the score`
+                              : `How well this hero fits alongside your ${partners.length} pick(s), averaged. Counts ${partners.length}/4 in the score`
                           }
                         >
                           syn {formatSigned(mine(s.synergyScore), 2)}

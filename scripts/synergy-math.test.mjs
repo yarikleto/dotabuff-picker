@@ -6,6 +6,7 @@ import {
   logit,
   logitVariance,
   rate,
+  roleTotals,
   sigmoid,
   toPercentagePoints,
 } from "./synergy-math.mjs";
@@ -177,12 +178,16 @@ function plantedCellWorld() {
       cells: { cc: { games: 400, wins: up }, ss: { games: 400, wins: down } },
     });
   }
-  return { heroes, pairs, d };
+  // These heroes play far more games than the planted pairs hold, and win half
+  // of them in either role.
+  const even = { games: 50_000, wins: 25_000 };
+  const roles = new Map([...heroes.keys()].map((h) => [h, { c: even, s: even }]));
+  return { heroes, pairs, roles, d };
 }
 
 test("a planted core/support split keeps most of its size", () => {
-  const { heroes, pairs, d } = plantedCellWorld();
-  const { pairs: rows } = buildSynergies(heroes, pairs);
+  const { heroes, pairs, roles, d } = plantedCellWorld();
+  const { pairs: rows } = buildSynergies(heroes, pairs, { roles });
 
   const truthGap = toPercentagePoints(d) - toPercentagePoints(-d);
   for (const row of rows) {
@@ -197,7 +202,7 @@ test("a planted core/support split keeps most of its size", () => {
 });
 
 test("a cell that is the whole pair says nothing and is not written", () => {
-  const { heroes, pairs } = plantedCellWorld();
+  const { heroes, pairs, roles } = plantedCellWorld();
   // Every game of this pair sits in one cell, so cell − pair is 0 by
   // construction and its corrected noise variance is 0 too. That must come
   // out as "no position-specific signal", not a division blow-up.
@@ -209,7 +214,7 @@ test("a cell that is the whole pair says nothing and is not written", () => {
     cells: { cs: { games: 800, wins: 400 } },
   });
 
-  const { pairs: rows } = buildSynergies(heroes, pairs);
+  const { pairs: rows } = buildSynergies(heroes, pairs, { roles });
   const degenerate = rows.find((r) => r.a === "h0" && r.b === "h3");
   assert.ok(degenerate, "the pair itself is kept");
   assert.equal(degenerate.cells, null, "but its all-of-the-pair cell moved nothing");
@@ -218,6 +223,42 @@ test("a cell that is the whole pair says nothing and is not written", () => {
       for (const cell of Object.values(row.cells)) {
         assert.ok(Number.isFinite(cell.synergy), "every written cell stays finite");
       }
+    }
+  }
+});
+
+/**
+ * Twelve heroes with no chemistry at all, one of whom is much better as a core
+ * than as a support. Every pair's games split evenly over the four cells.
+ */
+test("a hero who is only good in one role shows no chemistry for it", () => {
+  const ids = Array.from({ length: 12 }, (_, i) => `h${String(i).padStart(2, "0")}`);
+  const strength = (hero, role) => (hero === "h00" ? (role === "c" ? 0.3 : -0.3) : 0);
+  const heroes = new Map(ids.map((id) => [id, { games: 400_000, wins: 200_000 }]));
+  const pairs = new Map();
+  for (const [i, a] of ids.entries()) {
+    for (const b of ids.slice(i + 1)) {
+      const cells = {};
+      for (const cell of ["cc", "cs", "sc", "ss"]) {
+        const games = 10_000;
+        const wins = Math.round(games * sigmoid(strength(a, cell[0]) + strength(b, cell[1])));
+        cells[cell] = { games, wins };
+      }
+      const total = (key) => Object.values(cells).reduce((sum, c) => sum + c[key], 0);
+      pairs.set(`${a}|${b}`, { a, b, games: total("games"), wins: total("wins"), cells });
+    }
+  }
+
+  const roles = roleTotals(pairs);
+  close(rate(roles.get("h00").c.wins, roles.get("h00").c.games), sigmoid(0.3), 1e-3, "core record");
+  close(rate(roles.get("h00").s.wins, roles.get("h00").s.games), sigmoid(-0.3), 1e-3, "support record");
+
+  for (const row of buildSynergies(heroes, pairs).pairs) {
+    for (const [cell, { synergy }] of Object.entries(row.cells ?? {})) {
+      assert.ok(
+        Math.abs(synergy) < 0.5,
+        `${row.a}|${row.b} ${cell} read ${synergy.toFixed(2)}pp of chemistry that is not there`,
+      );
     }
   }
 });

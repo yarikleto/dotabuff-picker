@@ -857,8 +857,8 @@ export default function App() {
               onChange={(e) => update("metaWeight", Number(e.target.value))}
             />
             <small>
-              How much a hero's win rate counts next to the head-to-head numbers. 0 = pure
-              counter-picking.
+              How much a hero's win rate counts next to a full board of head-to-head numbers. 0 =
+              pure counter-picking.
             </small>
           </label>
 

@@ -44,7 +44,12 @@ import type {
 export const NOISE = 0.5;
 
 export const DEFAULT_SETTINGS: Settings = {
-  metaWeight: 0.5,
+  /**
+   * What a point of a hero's own win rate is worth beside a full board's worth
+   * of matchups. Measured, not chosen: over 439,960 real games, fitted across
+   * boards of one to five enemies, it comes to 0.28 (and synergy to 0.88).
+   */
+  metaWeight: 0.3,
   synergyWeight: 1,
   laneWeight: 1,
   /**
@@ -89,6 +94,10 @@ export const DEFAULT_SETTINGS: Settings = {
    */
   rankBand: "all",
 };
+
+/** Enemies on a full board, and the allies one hero plays beside. */
+const FULL_ENEMIES = 5;
+const FULL_ALLIES = FULL_ENEMIES - 1;
 
 /** How much of a hero's pick rate feeds the "worth banning" score. */
 const BAN_POPULARITY_WEIGHT = 0.2;
@@ -637,7 +646,10 @@ function evaluate(
 ): Suggestion {
   const winRate = positionWinRate(hero, position);
   const { mean, contributions } = scoreAgainst(data, hero, position, opponents, settings, plan);
-  const withTeam = scoreWith(data, hero, position, allies, settings);
+  // A drafted hero is scored too, on their own card, and is then already among
+  // the allies: left in, they would be counted twice in the early-game cover.
+  const beside = allies.filter((a) => a.slug !== hero.slug);
+  const withTeam = scoreWith(data, hero, position, beside, settings);
   const roleFit = positionFit(hero, position);
   const worth = seatWorth(hero, position, data.calibration);
   const metaScore =
@@ -689,7 +701,7 @@ function evaluate(
    * therefore built from the other terms alone.
    */
   const teamEarlyCover = teamCover(
-    [...allies.map((a) => data.bySlug.get(a.slug)), hero],
+    [...beside.map((a) => data.bySlug.get(a.slug)), hero],
     data.timingShape,
   );
   const earlyPenalty = -earlyCoverPenalty(teamEarlyCover, settings.earlyWeight);
@@ -719,6 +731,8 @@ function evaluate(
   return suggestion;
 }
 
+const boardShare = (known: number, full: number) => Math.min(1, known / full);
+
 /**
  * The score taken apart into the terms it is the sum of, already weighted.
  *
@@ -735,13 +749,25 @@ function evaluate(
  * third place a term can hide. Adding one means adding it here, and both the
  * headline and the breakdown pick it up together.
  *
+ * Matchups and synergy are averages counted at the share of the full board they
+ * cover: one known enemy is a fifth of the matchups this hero will have, so a
+ * +8 into them is worth 1.6. Taken at face value the average said the same with
+ * one enemy known as with five, while a hero's own strength is there from the
+ * first pick, and strength was underweighted until the board filled.
+ *
  * Every term is in score points and every term is from the scoring side's seat
  * — see `fromYourSide` for the flip that puts them on screen.
  */
 export function scoreParts(s: Suggestion, settings: Settings): ScorePart[] {
   return [
-    { term: "matchups", value: s.matchupScore },
-    { term: "synergy", value: settings.synergyWeight * s.synergyScore },
+    { term: "matchups", value: s.matchupScore * boardShare(s.contributions.length, FULL_ENEMIES) },
+    {
+      term: "synergy",
+      value:
+        settings.synergyWeight *
+        s.synergyScore *
+        boardShare(s.synergyContributions.length, FULL_ALLIES),
+    },
     { term: "meta", value: settings.metaWeight * s.metaScore },
     { term: "intent", value: settings.intentWeight * s.intentScore },
     { term: "early", value: s.earlyPenalty },
@@ -1102,15 +1128,15 @@ export function draftBalance(data: Dataset, draft: DraftView, settings: Settings
  */
 const ROBUSTNESS_CORNERS: Array<Partial<Settings>> = [
   { metaWeight: 0, synergyWeight: 1, laneWeight: 1 },
-  { metaWeight: 1, synergyWeight: 1, laneWeight: 1 },
-  { metaWeight: 0.5, synergyWeight: 0, laneWeight: 1 },
-  { metaWeight: 0.5, synergyWeight: 2, laneWeight: 1 },
-  { metaWeight: 0.5, synergyWeight: 1, laneWeight: 0 },
-  { metaWeight: 0.5, synergyWeight: 1, laneWeight: 2 },
-  { metaWeight: 0.5, synergyWeight: 1, laneWeight: 1, earlyWeight: 0 },
-  { metaWeight: 0.5, synergyWeight: 1, laneWeight: 1, earlyWeight: 4 },
-  { metaWeight: 0.5, synergyWeight: 1, laneWeight: 1, intentWeight: 0 },
-  { metaWeight: 0.5, synergyWeight: 1, laneWeight: 1, intentWeight: 1.5 },
+  { metaWeight: 0.6, synergyWeight: 1, laneWeight: 1 },
+  { metaWeight: 0.3, synergyWeight: 0, laneWeight: 1 },
+  { metaWeight: 0.3, synergyWeight: 2, laneWeight: 1 },
+  { metaWeight: 0.3, synergyWeight: 1, laneWeight: 0 },
+  { metaWeight: 0.3, synergyWeight: 1, laneWeight: 2 },
+  { metaWeight: 0.3, synergyWeight: 1, laneWeight: 1, earlyWeight: 0 },
+  { metaWeight: 0.3, synergyWeight: 1, laneWeight: 1, earlyWeight: 4 },
+  { metaWeight: 0.3, synergyWeight: 1, laneWeight: 1, intentWeight: 0 },
+  { metaWeight: 0.3, synergyWeight: 1, laneWeight: 1, intentWeight: 1.5 },
 ];
 
 /**

@@ -111,12 +111,40 @@ const MIN_CELL_GAMES = 150;
 const MIN_CELL_GAP = 0.05;
 
 /**
+ * Every hero's record as a core (`c`) and as a support (`s`), added up from the
+ * cells of all their pairs.
+ *
+ * Each game puts a hero in four pairs, so the counts come to four times the
+ * games played. Only the rate is read from them, and that is unaffected.
+ *
+ * @param {Map<string, {a:*, b:*, cells?:Record<string,{games:number,wins:number}>}>} pairs
+ */
+export function roleTotals(pairs) {
+  const totals = new Map();
+  for (const { a, b, cells } of pairs.values()) {
+    for (const cell of CELLS) {
+      const stats = cells?.[cell];
+      if (!stats?.games) continue;
+      for (const [hero, role] of [[a, cell[0]], [b, cell[1]]]) {
+        const own = totals.get(hero) ?? { c: { games: 0, wins: 0 }, s: { games: 0, wins: 0 } };
+        own[role].games += stats.games;
+        own[role].wins += stats.wins;
+        totals.set(hero, own);
+      }
+    }
+  }
+  return totals;
+}
+
+/**
  * @param {Map<number|string, {games:number, wins:number}>} heroes solo totals
  * @param {Map<string, {a:*, b:*, games:number, wins:number, cells?:Record<string,{games:number,wins:number}>}>} pairs
- * @param {{minGames?:number}} [options]
+ * @param {{minGames?:number, roles?:Map<*, {c:{games:number,wins:number}, s:{games:number,wins:number}}>}} [options]
+ *   `roles` is each hero's record by role; `roleTotals(pairs)` unless given.
  */
 export function buildSynergies(heroes, pairs, options = {}) {
   const minGames = options.minGames ?? 50;
+  const roles = options.roles ?? roleTotals(pairs);
 
   const solo = new Map();
   for (const [key, { games, wins }] of heroes) {
@@ -170,7 +198,17 @@ export function buildSynergies(heroes, pairs, options = {}) {
    * from scratch, and shrunk on the spread of those deviations. A cell with
    * little to say returns its pair's number, which is exactly the behaviour
    * before any of this existed.
+   *
+   * The cell is held against what the two heroes win *in those roles*, not
+   * against their records over every role. Against the latter, a hero who is
+   * simply poor as a core read as bad chemistry with everybody he farmed
+   * beside: Gyrocopter averaged −0.66 with the whole pool at pos 1 and +0.92 at
+   * pos 4, and the seat terms already charge for that difference.
    */
+  const roleLogit = (hero, role) => {
+    const { games, wins } = roles.get(hero)?.[role] ?? { games: 0, wins: 0 };
+    return games ? logit(rate(wins, games)) : null;
+  };
   const cellRows = [];
   const cellDeviations = [];
   const cellVariances = [];
@@ -179,8 +217,10 @@ export function buildSynergies(heroes, pairs, options = {}) {
     for (const cell of CELLS) {
       const stats = row.cells?.[cell];
       if (!stats || stats.games < MIN_CELL_GAMES) continue;
-      const deviation =
-        logit(rate(stats.wins, stats.games)) - solo.get(row.a).logit - solo.get(row.b).logit - row.residual;
+      const asA = roleLogit(row.a, cell[0]);
+      const asB = roleLogit(row.b, cell[1]);
+      if (asA === null || asB === null) continue;
+      const deviation = logit(rate(stats.wins, stats.games)) - asA - asB - row.residual;
       /*
        * The deviation is cell − pair, and the cell's games are a *subset* of
        * the pair's — the two readings share every one of the cell's games, so

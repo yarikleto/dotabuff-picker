@@ -3,13 +3,29 @@ import { RANK_BANDS } from "../lib/positions";
 import { DEFAULT_SETTINGS } from "../lib/scoring";
 import type { RankBand, Settings } from "../types";
 
-const STORAGE_KEY = "dotabuff-picker.settings.v1";
+const STORAGE_KEY = "dotabuff-picker.settings.v2";
+/** Saved while the default meta weight was 0.5, which every visitor's copy holds. */
+const OLD_STORAGE_KEY = "dotabuff-picker.settings.v1";
+const OLD_META_WEIGHT = 0.5;
+
+/**
+ * The saved settings, with the old default meta weight dropped so that the new
+ * one applies. Any other value was set by hand and is kept.
+ */
+function saved(): Partial<Settings> | null {
+  const raw = localStorage.getItem(STORAGE_KEY);
+  if (raw) return JSON.parse(raw) as Partial<Settings>;
+  const old = localStorage.getItem(OLD_STORAGE_KEY);
+  if (!old) return null;
+  const parsed = JSON.parse(old) as Partial<Settings>;
+  if (parsed.metaWeight === OLD_META_WEIGHT) delete parsed.metaWeight;
+  return parsed;
+}
 
 function read(): Settings {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return DEFAULT_SETTINGS;
-    const parsed = JSON.parse(raw) as Partial<Settings>;
+    const parsed = saved();
+    if (!parsed) return DEFAULT_SETTINGS;
     const num = (v: unknown, fallback: number, min: number, max: number) =>
       typeof v === "number" && Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : fallback;
     return {

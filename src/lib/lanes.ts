@@ -258,6 +258,11 @@ export function buildLaneModel(raw: {
  * noise, so a pair seen in a few hundred lanes moves the answer a little and
  * one seen in fifty thousand moves it most of the way. Null when either hero
  * has no lane record at their seat.
+ *
+ * A row does not say which seat the opponent held, only that they stood in the
+ * lane, so it is evidence about the seats that lane normally holds. After a lane
+ * swap a carry faces a carry, and the row would be about that hero as an
+ * offlaner: those pairs keep the expectation and report no lanes of their own.
  */
 export function lanePair(
   model: LaneModel,
@@ -272,9 +277,10 @@ export function lanePair(
   const expected = expectation(model, mine.score, seatA, theirs.score, seatB);
 
   const readings: Array<{ r: number; noise: number; n: number }> = [];
-  const forward = model.against[a]?.[seatA]?.[b];
+  const meet = LANE_OPPONENTS[seatA].includes(seatB);
+  const forward = meet ? model.against[a]?.[seatA]?.[b] : undefined;
   if (forward) readings.push({ r: laneScore(forward) - expected, noise: laneNoise(forward), n: decided(forward) });
-  const reverse = model.against[b]?.[seatB]?.[a];
+  const reverse = meet ? model.against[b]?.[seatB]?.[a] : undefined;
   if (reverse) readings.push({ r: 1 - laneScore(reverse) - expected, noise: laneNoise(reverse), n: decided(reverse) });
 
   // Each seat has its own fit, and taking only `a`'s would make the answer
@@ -325,15 +331,25 @@ export interface CounterCell {
 }
 
 export interface CounterModel {
-  /** cells[a][seat][b]: a at that seat with b in the same lane. */
+  /** cells[a][seat][b]: a at that seat with b in the same lane. See `COUNTER_SEATS`. */
   cells: Record<string, Partial<Record<Position, Record<string, CounterCell>>>>;
-  /** Spread of real pair effects across the table, pp² — the shrinkage prior. */
-  signalVar: number;
+  /** Spread of real pair effects at each seat, pp² — the shrinkage prior. */
+  signalVar: Partial<Record<Position, number>>;
   /** How much of a whole-game matchup edge turns up inside these games. */
   slope: number;
-  /** Readings the fit rests on, mirrors counted once. */
+  /** Readings published, mid mirrors counted once. */
   pairs: number;
 }
+
+/**
+ * The seats whose readings are published.
+ *
+ * Pos 5 is not one of them. Over 439,960 real games its readings predicted
+ * nothing beside the other seats' (−0.003 and −0.007 ± 0.004 log-odds a point
+ * in the two halves, where 0.04 is face value), and the held-out fit is better
+ * without them. Its rows still inform the fit, which needs every opponent.
+ */
+const COUNTER_SEATS: readonly Position[] = [1, 2, 3, 4];
 
 /**
  * Below this the fixed effects have nothing to be estimated from — a fixture
@@ -460,31 +476,33 @@ export function fitLaneCounters(
     p.resid = p.obs - (level.get(p.row) ?? 0) - (opponent.get(p.b) ?? 0) - p.db;
   }
 
-  // Every pairing is in the table twice — once from each hero's seat — and the
-  // two rows are the same games, so the prior is estimated over one of each.
-  const seen = new Set<string>();
-  let n = 0;
-  let sumSq = 0;
-  let sumNoise = 0;
-  let sumWeight = 0;
-  for (const p of points) {
-    const key = `${p.seat}|${p.a < p.b ? `${p.a}|${p.b}` : `${p.b}|${p.a}`}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    n++;
-    sumSq += p.lanes * p.resid ** 2;
-    sumNoise += p.lanes * p.noise;
-    sumWeight += p.lanes;
+  // One prior per seat: mid pairings really do differ about three times as much
+  // as pos 4 ones, and a shared spread damped the first too hard and the second
+  // too little. Weighted by games like the fit itself: unweighted, the estimate
+  // is set by the 50-lane rows, whose noise is several times the effect.
+  let pairs = 0;
+  const signalVar: CounterModel["signalVar"] = {};
+  for (const seat of COUNTER_SEATS) {
+    let sum = 0;
+    let weight = 0;
+    for (const p of points) {
+      if (p.seat !== seat) continue;
+      // Only in mid are a|b and b|a the same games. Elsewhere the opponent
+      // held a different seat, so the reversed row is another set of lanes.
+      if (seat === 2 && p.a > p.b && model.against[p.b]?.[2]?.[p.a]) continue;
+      pairs++;
+      sum += p.lanes * (p.resid ** 2 - p.noise);
+      weight += p.lanes;
+    }
+    if (weight > 0) signalVar[seat] = Math.max(0, sum / weight);
   }
-  // Weighted by games like the fit itself: unweighted, the estimate is set by
-  // the 50-lane rows, whose noise is several times the effect being measured.
-  const signalVar = sumWeight > 0 ? Math.max(0, (sumSq - sumNoise) / sumWeight) : 0;
 
   const cells: CounterModel["cells"] = {};
   for (const p of points) {
+    if (!COUNTER_SEATS.includes(p.seat)) continue;
     ((cells[p.a] ??= {})[p.seat] ??= {})[p.b] = { raw: p.resid, noise: p.noise, lanes: p.lanes };
   }
-  return { cells, signalVar, slope, pairs: n };
+  return { cells, signalVar, slope, pairs };
 }
 
 export interface CounterReading {
@@ -498,8 +516,9 @@ export interface CounterReading {
 
 /**
  * What `a` at `seatA` is worth against `b` at `seatB`, beyond their whole-game
- * matchup. Null for seats that never meet, and for a pairing thinner than the
- * file's own floor, which was never written down.
+ * matchup. Null for seats that never meet, for a seat outside `COUNTER_SEATS`,
+ * and for a pairing thinner than the file's own floor, which was never written
+ * down.
  *
  * Read from `a`'s row only, never averaged with `b`'s. The mirror row is the
  * same games, but it is conditioned on *`b`'s* seat and pools every seat `a`
@@ -520,6 +539,7 @@ export function laneCounter(
   if (!LANE_OPPONENTS[seatA].includes(seatB)) return null;
   const cell = model.cells[a]?.[seatA]?.[b];
   if (!cell) return null;
-  const shrink = model.signalVar > 0 ? model.signalVar / (model.signalVar + cell.noise) : 0;
+  const signalVar = model.signalVar[seatA] ?? 0;
+  const shrink = signalVar > 0 ? signalVar / (signalVar + cell.noise) : 0;
   return { edge: shrink * cell.raw, raw: cell.raw, lanes: cell.lanes };
 }

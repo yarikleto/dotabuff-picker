@@ -406,10 +406,10 @@ test("the whole search is scored, and every part of it adds up", () => {
   near(sizes[1]!.gain.total, 0.8, "swap lanes only");
   // Seats alone: alpha dodges the pairing that was counting double, at the cost
   // of two heroes standing in their second seat, where each wins 48.75% rather
-  // than 50% — half a point of meta weight each, averaged over five: −0.25.
-  near(sizes[2]!.gain.total, 4 / 3 - 0.25, "swap seats only");
+  // than 50% — at the 0.3 meta weight, averaged over five: −0.15.
+  near(sizes[2]!.gain.total, 4 / 3 - 0.15, "swap seats only");
   // Both: the −10 is de-weighted *and* the +6 doubled, less the same stretch.
-  near(sizes[3]!.gain.total, 3 - 0.25, "both");
+  near(sizes[3]!.gain.total, 3 - 0.15, "both");
 
   // Every arrangement is scored, legal or not — the threshold decides which list
   // one lands in, not whether it exists. 120 seatings, two plans, less the board.
@@ -772,13 +772,13 @@ test("the button and the panel are handed the same words about the same option",
   const report = rebalance(data, draft, settings)!;
   const best = report.best!;
 
-  assert.equal(buttonLabel(report), `Rebalance +2.8 overall`);
+  assert.equal(buttonLabel(report), `Rebalance +2.9 overall`);
   assert.equal(
     headlineFor(best).unit,
     "overall",
     "the sum of draft and seats is never called the board figure",
   );
-  assert.equal(headlineFor(best).value, "+2.8");
+  assert.equal(headlineFor(best).value, "+2.9");
 });
 
 test("a two-hero rotation is called a swap, because that is what a captain calls it", () => {
@@ -804,7 +804,7 @@ test("a seat reading moves what an arrangement is worth", () => {
     ...data,
     laneCounters: {
       cells: { beta: { 3: { theirCarry: { raw: 6, noise: 0.02, lanes: 20_000 } } } },
-      signalVar: 1,
+      signalVar: { 1: 1, 2: 1, 3: 1, 4: 1 },
       slope: 1,
       pairs: 600,
     },

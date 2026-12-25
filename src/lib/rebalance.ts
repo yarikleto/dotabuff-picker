@@ -668,12 +668,12 @@ export const CHANCE_GAIN = 1;
  * Five is the same kind of ceiling as the signal's two, and it is reached from
  * both sides. It is above every repair the panel would have shown on those
  * boards — the dearest, shortlisted or one trade away, cost 4.3 — so it does not
- * pick between the repairs a captain will actually see. And it is just under
+ * pick between the repairs a captain will actually see. And it is just over
  * what the model itself charges for the stretch being undone: a hero in the
  * thinnest seats reads 7.4pp below their own figure, which at the fitted
- * seat-penalty weight (0.031 log-odds a point in the current calibration) is
- * 0.23 log-odds, about five and three-quarter points of win chance on an even
- * board. A repair dearer than that is losing more elsewhere than the stranded
+ * seat-penalty weight (0.025 log-odds a point in the current calibration) is
+ * 0.18 log-odds, about four and a half points on an even board. A repair
+ * dearer than that is losing more elsewhere than the stranded
  * seat was ever costing, which is the "wreck the draft to satisfy a slider" row
  * the bound exists to refuse.
  *

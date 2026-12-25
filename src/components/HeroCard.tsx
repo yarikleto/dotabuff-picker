@@ -622,7 +622,8 @@ export function HeroCard({
     matchups: {
       label: "Matchups",
       detail: detail.covered
-        ? `${detail.covered} of ${opponents} in ${facing} · lane counts double`
+        ? `${formatSigned(mine(detail.matchupScore), 2)} on average over ${detail.covered} of ` +
+          `${opponents} in ${facing} · lane counts double · counts ${detail.covered}/5`
         : opponents
           ? "no pairing above the sample floor"
           : `nothing in ${facing} to measure against yet`,
@@ -630,7 +631,8 @@ export function HeroCard({
     synergy: {
       label: "Synergy",
       detail: detail.synergyContributions.length
-        ? `${detail.synergyContributions.length} of ${allies} in ${beside}` +
+        ? `${formatSigned(mine(detail.synergyScore), 2)} on average over ` +
+          `${detail.synergyContributions.length} of ${allies} in ${beside}` +
           // Most pairings read the same however they are played. Where one does
           // not, the number on screen is the one for these two positions, and
           // that is worth saying — it is why the same pair can score differently
@@ -638,7 +640,7 @@ export function HeroCard({
           (positionalPairs
             ? ` · ${positionalPairs === detail.synergyContributions.length ? "by" : `${positionalPairs} by`} role`
             : "") +
-          ` · ×${settings.synergyWeight.toFixed(2)}`
+          ` · counts ${detail.synergyContributions.length}/4 · ×${settings.synergyWeight.toFixed(2)}`
         : !hasSynergies
           ? "no synergy data loaded"
           : allies

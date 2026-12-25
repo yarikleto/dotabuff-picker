@@ -410,7 +410,10 @@ export interface Suggestion {
   hero: Hero;
   /** Final ranking score. */
   score: number;
-  /** Mean head-to-head advantage in percentage points, lane-weighted. */
+  /**
+   * Mean head-to-head advantage in percentage points, lane-weighted. `scoreParts`
+   * counts it at the share of the full board it covers.
+   */
   matchupScore: number;
   /** Mean synergy with the heroes already on the same side, in percentage points. */
   synergyScore: number;
@@ -486,7 +489,7 @@ export interface DraftImpact {
 }
 
 export interface Settings {
-  /** 0..1 — how much the hero's overall win rate matters next to matchups. */
+  /** 0..2 — how much the hero's win rate matters next to a full board of matchups. */
   metaWeight: number;
   /**
    * How much team synergy counts next to countering the enemy. At 1 a

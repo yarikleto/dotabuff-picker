@@ -1259,7 +1259,7 @@ const seatReadings: CounterModel = {
     support4: { 3: { villain: { raw: 6, noise: 0.02, lanes: 20_000 } } },
     midlaner: { 2: { villain: { raw: 9, noise: 0.02, lanes: 20_000 } } },
   },
-  signalVar: 1,
+  signalVar: { 1: 1, 2: 1, 3: 1, 4: 1 },
   slope: 1,
   pairs: 600,
 };
@@ -1360,4 +1360,38 @@ test("a seat above the hero's own record is scored at the calibrated share", () 
 
   const deficit = heroDetail(calibrated, draft, DEFAULT_SETTINGS, "flexer", 4, "pick");
   assert.equal(deficit?.seatWorth, 46, "a seat below the hero's record is charged in full");
+});
+
+test("matchups and synergy count for as much of the full board as they cover", () => {
+  const term = (s: ReturnType<typeof heroDetail>, name: string) =>
+    scoreParts(s!, settings).find((p) => p.term === name)!.value;
+
+  // One enemy known out of five: +8 into them is a fifth of a line-up's worth.
+  const one = { mine: [], enemy: [pick("villain")], banned: [] };
+  const alone = heroDetail(data, one, settings, "counter", null, "pick");
+  assert.equal(alone?.matchupScore, 8, "the average itself is what it was");
+  assert.ok(Math.abs(term(alone, "matchups") - 8 / 5) < 1e-9);
+
+  // A second enemy adds their own matchup to the sum: (8 − 2) / 5.
+  const two = { ...one, enemy: [pick("villain"), pick("midlaner")] };
+  const pair = heroDetail(data, two, settings, "counter", null, "pick");
+  assert.equal(pair?.covered, 2);
+  assert.ok(Math.abs(term(pair, "matchups") - (8 - 2) / 5) < 1e-9);
+
+  // One ally out of the four a hero plays beside.
+  const beside = { mine: [pick("ally")], enemy: [], banned: [] };
+  const best = suggestPicks(data, beside, settings).find((s) => s.synergyScore !== 0)!;
+  assert.ok(best, "the fixture has a pairing with the ally");
+  assert.ok(Math.abs(term(best, "synergy") - best.synergyScore / 4) < 1e-9);
+});
+
+test("a drafted hero's own card does not count them twice in the early game", () => {
+  const world = timingWorld();
+  const three = { ...STACKED, mine: STACKED.mine.slice(0, 3) };
+  const joining = heroDetail(world, three, settings, "scaler-d", 1, "pick")!;
+  const drafted = heroDetail(world, STACKED, settings, "scaler-d", 1, "pick")!;
+
+  assert.ok(joining.earlyPenalty < 0, "the board is stacked enough to be charged");
+  assert.equal(drafted.teamEarlyCover, joining.teamEarlyCover, "the same four heroes either way");
+  assert.equal(drafted.score, joining.score);
 });

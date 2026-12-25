@@ -231,6 +231,51 @@ test("a pairing with almost no games behind it is damped to nearly nothing", () 
   assert.ok(Math.abs(reading.edge) < 1.5, `shrunk to ${reading.edge.toFixed(2)}`);
 });
 
+test("each seat is damped by its own spread, and pos 5 is not read at all", () => {
+  // Mid pairings swing three points either way, pos 4 ones half a point.
+  const heroes = Array.from({ length: 24 }, (_, i) => `h${i}`);
+  const size: Partial<Record<Position, number>> = { 2: 3, 4: 0.5, 5: 3 };
+  const against: Record<string, Partial<Record<Position, Record<string, LaneCell>>>> = {};
+  for (const [i, a] of heroes.entries()) {
+    for (const seat of [2, 4, 5] as const) {
+      for (const [j, b] of heroes.entries()) {
+        if (i === j) continue;
+        const sign = (i + j) % 2 ? 1 : -1;
+        const effect = seat === 2 ? sign * Math.sign(i - j) : ((i * 5 + j * 3) % 4 < 2 ? 1 : -1);
+        const lanes = 5_000;
+        const gameWins = Math.round(((50 + size[seat]! * effect) / 100) * lanes);
+        ((against[a] ??= {})[seat] ??= {})[b] = { lanes, wins: 2_500, draws: 0, losses: 2_500, gameWins };
+      }
+    }
+  }
+  const model = fitLaneCounters({ against }, () => 0)!;
+  assert.ok(model.signalVar[2]! > 4 * model.signalVar[4]!, JSON.stringify(model.signalVar));
+
+  const kept = (seat: Position, foe: Position) => {
+    const r = laneCounter(model, "h3", seat, "h10", foe)!;
+    return r.edge / r.raw;
+  };
+  assert.ok(kept(2, 2) > kept(4, 1) + 0.1, "the same sample is trusted further in mid");
+  assert.equal(model.signalVar[5], undefined);
+  assert.equal(laneCounter(model, "h3", 5, "h10", 3), null, "pos 5 readings predict nothing");
+});
+
+test("seats that only meet after a lane swap are read from the two records alone", () => {
+  const model = world();
+  // carry1's row holds off6 as an offlaner; give off6 a carry's record as well,
+  // so there is something to be wrongly read when the two meet as carries.
+  model.seats["off6"]![1] = { ...model.seats["carry5"]![1]! };
+  const lane = lanePair(model, "carry1", 1, "off6", 3)!;
+  assert.ok(lane.lanes > 0 && Math.abs(lane.residual) > 0.05, "in the real lane the pairing counts");
+
+  const swapped = lanePair(model, "carry1", 1, "off6", 1)!;
+  assert.equal(swapped.lanes, 0);
+  assert.equal(swapped.residual, 0);
+  assert.equal(swapped.gameEdge, 0);
+  const same = lanePair(model, "carry1", 1, "carry5", 1)!;
+  assert.ok(Math.abs(swapped.result - same.result) < 1e-9, "only the records speak");
+});
+
 test("laneCounter says nothing about seats that never meet", () => {
   assert.equal(laneCounter(counterModel, "off3", 3, "core7", 3), null);
   assert.equal(laneCounter(counterModel, "off3", 3, "core7", 2), null);

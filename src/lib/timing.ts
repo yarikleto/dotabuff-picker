@@ -234,9 +234,9 @@ export function teamCover(
  * Convex, and zero until the shortfall is real. A draft's first scaling hero
  * is free and its second nearly so — they are supposed to be there, and a
  * linear penalty would have the picker talking you out of the one carry every
- * line-up needs. The cost then grows as the square of the gap, so the third,
- * fourth and fifth cost 2.25, 4 and 6.25 times what the second did, which is
- * the shape the complaint actually has: nobody loses a game for owning a
+ * line-up needs. The cost then grows as the square of the gap: line-ups with
+ * three, four and five such heroes pay about 4, 9 and 16 times what one with
+ * two pays, which is the shape the complaint actually has: nobody loses a game for owning a
  * Medusa, they lose it for owning a Medusa and four heroes who cannot buy her
  * the twenty minutes.
  *

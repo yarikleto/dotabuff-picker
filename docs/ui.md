@@ -320,6 +320,9 @@ That drives four things:
   pos 1 and pos 5 it will stand in front of, not against their mid. Those
   matchups are marked ⚔ in the suggestion. The `Lane weight` slider controls
   how much extra they get.
+- **An average counts for what it covers.** The `h2h` and `syn` figures are
+  averages; the score counts them at the share of the full board already known,
+  so one enemy is a fifth of the matchup term. The hero card shows both numbers.
 - **Win rates become position-specific.** Drow Ranger's mid win rate is several
   points above her overall one; the pick list uses the figure for the position
   you are drafting for. A role the hero barely plays is shrunk back towards
