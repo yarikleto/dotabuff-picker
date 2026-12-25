@@ -8,9 +8,7 @@ import { PoolSlot, PoolsHeaderAction } from "./components/RolePools";
 import { Rebalance } from "./components/Rebalance";
 import { Suggestions } from "./components/Suggestions";
 import { BanPanel, TeamPanel } from "./components/TeamPanel";
-import { CommandStatus } from "./components/CommandStatus";
 import { ThemeToggle } from "./components/ThemeToggle";
-import { readCommand } from "./lib/command";
 import { emptyDataset, loadDataset } from "./lib/dataset";
 import { withRankBand } from "./lib/positions";
 import { buildSearchIndex, searchHeroes } from "./lib/search";
@@ -34,12 +32,11 @@ import {
 import { intentScores, readIntent, readNearMisses } from "./lib/intent";
 import { bansBy } from "./lib/bans";
 import { poolFirst, poolIndex, poolSeat } from "./lib/rolePools";
-import { useDraftCommand } from "./state/command";
 import { TEAM_SIZE, useDraft } from "./state/draft";
 import { useSettings } from "./state/settings";
 import { useTheme } from "./state/theme";
 import { useRolePools } from "./state/rolePools";
-import type { BanSide, Dataset, DraftPick, Position, Slot, SortMode, Suggestion } from "./types";
+import type { BanSide, Dataset, Position, Slot, SortMode, Suggestion } from "./types";
 
 const SLOT_LABEL: Record<Slot, string> = {
   mine: "My pick",
@@ -153,7 +150,6 @@ export default function App() {
     clearSlot,
     swapTeams,
     reset,
-    replace,
     total,
   } = useDraft();
   const { settings, update, reset: resetSettings } = useSettings();
@@ -211,12 +207,7 @@ export default function App() {
   }, [armSlot]);
 
   const index = useMemo(() => buildSearchIndex(dataset.heroes), [dataset.heroes]);
-  // The search box doubles as a command line: "they banned lina" filters the grid to Lina.
-  const command = useMemo(() => readCommand(index, query), [index, query]);
-  const visibleHeroes = useMemo(
-    () => searchHeroes(index, command.searchText),
-    [index, command.searchText],
-  );
+  const visibleHeroes = useMemo(() => searchHeroes(index, query), [index, query]);
 
   const myGaps = useMemo(() => missingPositions(draft.mine), [draft.mine]);
   const enemyGaps = useMemo(() => missingPositions(draft.enemy), [draft.enemy]);
@@ -633,36 +624,16 @@ export default function App() {
     [assignHero],
   );
 
-  const heroOf = useCallback((slug: string) => dataset.bySlug.get(slug), [dataset.bySlug]);
-  const commandPoolSeat = useCallback(
-    (slug: string, team: DraftPick[]) =>
-      poolSeat(rolePools.pools, dataset.bySlug.get(slug), team, effectivePickPosition),
-    [rolePools.pools, dataset.bySlug, effectivePickPosition],
-  );
-  const clearQuery = useCallback(() => setQuery(""), []);
-  const commandLine = useDraftCommand({
-    text: query,
-    read: command,
-    clearText: clearQuery,
-    draft,
-    replace,
-    armed: activeSlot,
-    banSide,
-    heroOf,
-    poolSeat: commandPoolSeat,
-  });
-
   const onSearchKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLInputElement>) => {
       if (e.key !== "Enter") return;
-      if (commandLine.enter()) return;
       const top = visibleHeroes[0];
       if (!top) return;
       if (poolEdit) rolePools.add(poolEdit, top.slug);
       else assignHero(top.slug, e.shiftKey ? "banned" : activeSlot);
       setQuery("");
     },
-    [commandLine, assignHero, activeSlot, visibleHeroes, poolEdit, rolePools.add],
+    [assignHero, activeSlot, visibleHeroes, poolEdit, rolePools.add],
   );
 
   const freshness = dataset.generatedAt ? shortDate(dataset.generatedAt) : null;
@@ -1119,8 +1090,8 @@ export default function App() {
               className="search"
               type="search"
               value={query}
-              placeholder="Search, or type “they banned lina”"
-              aria-label="Search heroes or type a draft command"
+              placeholder="Search heroes — try “pa”, “kotl”, “nevermore”…"
+              aria-label="Search heroes"
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={onSearchKeyDown}
               autoComplete="off"
@@ -1200,63 +1171,53 @@ export default function App() {
             />
           </div>
 
-          {/* The live region stays mounted so screen readers hear the status change. */}
-          <div className="board-hints">
-            <div aria-live="polite">
-              {commandLine.status && (
-                <CommandStatus status={commandLine.status} onUndo={commandLine.undo} />
+          {poolEdit ? (
+            <p className="hints muted pool-edit-hint">
+              Editing the{" "}
+              <strong className={`pool-tone-${poolEdit}`}>
+                pos {poolEdit} · {POSITION_LABEL[poolEdit].toLowerCase()}
+              </strong>{" "}
+              pool — click heroes to add or remove them · <kbd>Enter</kbd> adds the top search hit ·{" "}
+              <kbd>Esc</kbd> finishes
+              {rolePools.pools[poolEdit].length > 0 && (
+                <>
+                  {" "}·{" "}
+                  <button type="button" className="link-btn" onClick={() => rolePools.clear(poolEdit)}>
+                    clear this pool
+                  </button>
+                </>
+              )}{" "}
+              <button type="button" className="btn btn-small" onClick={() => setPoolEdit(null)}>
+                Done
+              </button>
+            </p>
+          ) : (
+            <p className="hints muted">
+              Click a hero to add them as{" "}
+              <strong>
+                {(activeSlot === "banned"
+                  ? BAN_SIDE_LABEL[banSide]
+                  : SLOT_LABEL[activeSlot]
+                ).toLowerCase()}
+              </strong>{" "}
+              — tiles glow{" "}
+              <span className={`hint-slot hint-slot-${activeSlot}`}>
+                {activeSlot === "mine" ? "green" : activeSlot === "enemy" ? "red" : "grey"}
+              </span>{" "}
+              to say so · <kbd>Shift</kbd>+click bans for {banSide === "mine" ? "you" : "them"} ·{" "}
+              <kbd>Shift</kbd>+<kbd>Alt</kbd>+click bans for the other side · <kbd>Alt</kbd>+click
+              sends to the other team · right-click removes · <kbd>Enter</kbd> takes the top search
+              hit · hover the <span className="hint-info">i</span> on a tile for the full breakdown
+              {dataset.hasPositions && (
+                <span> · positions are guessed on pick and editable in the team panels</span>
               )}
-            </div>
-            {!commandLine.status && poolEdit && (
-              <p className="hints muted pool-edit-hint">
-                Editing the{" "}
-                <strong className={`pool-tone-${poolEdit}`}>
-                  pos {poolEdit} · {POSITION_LABEL[poolEdit].toLowerCase()}
-                </strong>{" "}
-                pool — click heroes to add or remove them · <kbd>Enter</kbd> adds the top search hit ·{" "}
-                <kbd>Esc</kbd> finishes
-                {rolePools.pools[poolEdit].length > 0 && (
-                  <>
-                    {" "}·{" "}
-                    <button type="button" className="link-btn" onClick={() => rolePools.clear(poolEdit)}>
-                      clear this pool
-                    </button>
-                  </>
-                )}{" "}
-                <button type="button" className="btn btn-small" onClick={() => setPoolEdit(null)}>
-                  Done
-                </button>
-              </p>
-            )}
-            {!commandLine.status && !poolEdit && (
-              <p className="hints muted">
-                Click a hero to add them as{" "}
-                <strong>
-                  {(activeSlot === "banned"
-                    ? BAN_SIDE_LABEL[banSide]
-                    : SLOT_LABEL[activeSlot]
-                  ).toLowerCase()}
-                </strong>{" "}
-                — tiles glow{" "}
-                <span className={`hint-slot hint-slot-${activeSlot}`}>
-                  {activeSlot === "mine" ? "green" : activeSlot === "enemy" ? "red" : "grey"}
-                </span>{" "}
-                to say so · <kbd>Shift</kbd>+click bans for {banSide === "mine" ? "you" : "them"} ·{" "}
-                <kbd>Shift</kbd>+<kbd>Alt</kbd>+click bans for the other side · <kbd>Alt</kbd>+click
-                sends to the other team · right-click removes · <kbd>Enter</kbd> takes the top search
-                hit, or does what you type — “they banned lina” · hover the{" "}
-                <span className="hint-info">i</span> on a tile for the full breakdown
-                {dataset.hasPositions && (
-                  <span> · positions are guessed on pick and editable in the team panels</span>
-                )}
-              </p>
-            )}
-          </div>
+            </p>
+          )}
 
           <div className="grid-scroll">
             <HeroGrid
               heroes={sortedHeroes}
-              grouped={!command.searchText.trim() && sort === "attr"}
+              grouped={!query.trim() && sort === "attr"}
               slotOf={slotOf}
               seatOf={seatOf}
               activeSlot={activeSlot}
