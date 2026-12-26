@@ -11,7 +11,7 @@
  *
  * It listens on localhost only. See docs/voice.md.
  */
-import { spawn } from "node:child_process";
+import { fork, spawn } from "node:child_process";
 import { createReadStream } from "node:fs";
 import { mkdir, readFile, rename, stat } from "node:fs/promises";
 import { createServer } from "node:http";
@@ -70,6 +70,7 @@ function stop(code) {
 
 process.on("SIGINT", () => stop(0));
 process.on("SIGTERM", () => stop(0));
+process.on("SIGHUP", () => stop(0));
 
 /** Fetches a model once. curl, for its progress bar and for picking up a broken download. */
 async function model({ file, url }) {
@@ -105,21 +106,19 @@ async function freePort() {
 /** Starts a model server and waits for it to answer. It lives as long as this process. */
 async function engine(command, args, health) {
   const port = await freePort();
-  const child = spawn(command, [...args, "--host", "127.0.0.1", "--port", String(port)], {
-    cwd: tmpdir(),
-    stdio: ["ignore", "ignore", "pipe"],
-  });
-  children.add(child);
+  // Exiting closes IPC, which tells the supervisor to stop its model.
+  const child = fork(
+    new URL("./voice-engine.mjs", import.meta.url),
+    [command, ...args, "--host", "127.0.0.1", "--port", String(port)],
+    { cwd: tmpdir(), detached: true, stdio: ["ignore", "ignore", "pipe", "ipc"] },
+  );
   let log = "";
   child.stderr.on("data", (chunk) => (log = (log + chunk).slice(-4000)));
   let gone = null;
   child.on("error", (error) => {
-    gone =
-      error.code === "ENOENT"
-        ? `${command} is not installed. Run: brew install llama.cpp`
-        : String(error);
+    gone = String(error);
   });
-  child.on("exit", (code) => {
+  child.on("close", (code) => {
     gone ??= `${command} stopped with code ${code}:\n${log}`;
     if (ready) fail(gone);
   });
